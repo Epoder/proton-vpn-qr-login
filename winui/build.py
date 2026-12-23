@@ -39,7 +39,8 @@ def main():
     base.mkdir(exist_ok=False, parents=True)
     report.mkdir()
     prepare("windows", src, args.upstream.resolve() if args.upstream else None)
-    subprocess.run(['git', 'apply', '--whitespace=error', ROOT/'winui/dependencies.patch'],
+    subprocess.run(['git', 'apply', '--whitespace=error', ROOT/'winui/dependencies.patch',
+                    ROOT/'winui/single-file.patch'],
                    cwd=src, env={**os.environ, 'GIT_CEILING_DIRECTORIES': str(base)}, check=True)
     sdk = json.loads((ROOT/'global.json').read_bytes())['sdk']['version']
     if subprocess.check_output(['dotnet', '--version'], cwd=src, text=True).strip() != sdk:
@@ -78,9 +79,8 @@ def main():
     pages = (src/APP.parent/'obj').rglob('SignInPageView.g.cs')
     if not any('QrConfirm' in path.read_text(encoding='utf-8-sig') for path in pages):
         raise RuntimeError("Missing compiled QR sign-in controls")
-    for filename in ['ProtonVPN.Client.exe','ProtonVPN.Client.dll','ProtonVPN.Client.deps.json','coreclr.dll']:
-        if not (target/filename).is_file():
-            raise RuntimeError(f'Missing {filename}')
+    if not (target/'ProtonVPN.Client.exe').is_file():
+        raise RuntimeError('Missing WinUI executable')
     files = {f.relative_to(target).as_posix(): sha(f) for f in target.rglob('*') if f.is_file()}
     write_json(report/'files.json', files)
     for assembly in ('ProtonVPN.Client', 'ProtonVPN.Client.Core', 'ProtonVPN.Client.Common.UI'):
@@ -89,7 +89,7 @@ def main():
             dest = report/'generated'/assembly/generated.relative_to(project/'obj')
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(generated, dest)
-        shutil.copyfile(target/(assembly+'.dll'), report/(assembly+'.dll'))
+        shutil.copyfile(src/'src/bin'/(assembly+'.dll'), report/(assembly+'.dll'))
     print(f'Compiled WinUI client with {len(files)} files and {len(packs)} pinned NuGet archives.')
 
 

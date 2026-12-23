@@ -1,0 +1,34 @@
+--- a/src/Client/ProtonVPN.Client/ProtonVPN.Client.csproj
++++ b/src/Client/ProtonVPN.Client/ProtonVPN.Client.csproj
+@@ -22,6 +22,11 @@
+     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
++    <PublishSingleFile>true</PublishSingleFile>
++    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
++    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
++    <PublishReadyToRun>false</PublishReadyToRun>
++    <WindowsAppSdkUndockedRegFreeWinRTInitialize>true</WindowsAppSdkUndockedRegFreeWinRTInitialize>
+     <DefineConstants>DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+   </PropertyGroup>
+   <ItemGroup>
+--- a/src/Configurations/ProtonVPN.Configurations/Defaults/DefaultConfiguration.cs
++++ b/src/Configurations/ProtonVPN.Configurations/Defaults/DefaultConfiguration.cs
+@@ -17,7 +17,6 @@
+  * along with ProtonVPN.  If not, see <https://www.gnu.org/licenses/>.
+  */
+ 
+-using System.Reflection;
+ using ProtonVPN.Common.Core.Helpers;
+ using ProtonVPN.Configurations.Contracts.Entities;
+ 
+@@ -33,6 +32,8 @@
+     /// <returns>C:\Program Files\Proton\VPN\v4.0.0</returns>
+     private static readonly Lazy<string> _baseVersionDirectory = new(() =>
+     {
+-        string? location = Assembly.GetEntryAssembly()?.Location;
++        // A self-extracting client loads its assemblies from the runtime cache.
++        // Installed services, native helpers and the launcher remain beside the EXE.
++        string? location = Environment.ProcessPath;
+         return (location is null ? null : new FileInfo(location).DirectoryName) ?? AppDomain.CurrentDomain.BaseDirectory;
+     });
