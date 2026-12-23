@@ -2,7 +2,7 @@
 
 The reference build runs on Linux x86-64. It produces the Linux overlay, the self-contained Windows x64 companion, their corresponding source and a checksum manifest. It does not rebuild the complete Proton VPN clients or their drivers.
 
-Use the exact **v0.1.0** tag to reproduce that release. The main branch includes later documentation. The release manifest covers the two published ZIPs. The local verifier checks all three build products, including the [withheld Windows candidate](scan-results.md). It never needs to run the Windows executable.
+Use the exact [v0.1.0 tag](https://github.com/Epoder/proton-vpn-qr-login/tree/v0.1.0) to reproduce that release. The main branch includes later documentation and WinUI tests. The release manifest covers all three published ZIPs. The verifier checks the Windows executable without running it. Review the [unresolved Bkav finding](scan-results.md).
 
 ## Requirements
 
@@ -16,13 +16,24 @@ From the repository root or the extracted `qr-login` directory, run the followin
 
 ```sh
 dotnet --version
+export NUGET_PACKAGES="$(mktemp -d)"
 python3 tools/build.py --out dist
 python3 tools/verify.py dist
+dotnet nuget verify --all "$NUGET_PACKAGES"/*/*/*.nupkg
 python3 tools/build.py --out build/repeat
 diff -u dist/SHA256SUMS build/repeat/SHA256SUMS
 ```
 
-An empty diff means the three ZIP digests match. The verifier also checks the Windows executable inside its archive, filenames, timestamps, file modes and source contents. It does not execute the downloaded helper. Compare with the **SHA256SUMS** file published alongside the release as a separate step. A digest proves byte equality with a reference, so obtain that reference from a trusted source.
+An empty diff means the three ZIP digests match. The verifier also checks the Windows executable inside its archive, filenames, timestamps, file modes and source contents. It does not execute the downloaded helper. The temporary NuGet directory isolates this build's dependencies for signature verification. Keep the same cache for subsequent offline builds.
+
+To compare the result against the public release, download all three ZIPs and **SHA256SUMS** into a separate directory called `published`. Run these commands from the same directory as before.
+
+```sh
+python3 tools/verify.py published
+diff -u published/SHA256SUMS dist/SHA256SUMS
+```
+
+The verifier prints the SHA-256 of the EXE inside the ZIP. Compare that with the [reported hash](https://github.com/Epoder/proton-vpn-qr-login/blob/main/docs/scan-results.md#windows-investigation). Matching digests establish byte equality with the reference. They do not determine whether the program is safe.
 
 To build from the corresponding source without contacting GitHub, extract **qr-login-source.zip** into a new directory and run the same commands inside `qr-login`. After the NuGet cache has been populated, use `python3 tools/build.py --offline --out build/local`. Offline mode uses an empty package source with the local cache and omits the online NuGet advisory check. A missing package causes a build failure.
 

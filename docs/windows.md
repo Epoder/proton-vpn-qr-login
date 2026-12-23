@@ -2,7 +2,9 @@
 
 This is an experimental, unofficial modification of [Proton VPN for Windows 5.1.10](https://github.com/ProtonVPN/win-app/tree/52b9967ae9b196117adce7a52774dc148672b72c). It targets Windows 10 and 11 on x64. The separate helper is unsigned and has no administrator requirement. It handles a newly approved session, so only run a build you trust. You can review the patch and build it locally. Keep Windows security protections enabled.
 
-> **Release status** — v0.1.0 is source-only for Windows. Bkav flagged the ZIP and EXE on VirusTotal. The detection remains unresolved. Do not run a flagged build. See the [scan results](scan-results.md). The instructions below document the intended behavior for review.
+> **Unresolved antivirus detection**
+>
+> Bkav reported `W32.Malware.133BA7B0` for both the [v0.1.0](https://github.com/Epoder/proton-vpn-qr-login/releases/tag/v0.1.0) ZIP and its unsigned EXE. Do not run a flagged copy or disable protections. Review the [scan results](scan-results.md) before evaluating the helper. The instructions below describe the intended behavior.
 
 ## Use the separate sign-in window
 
@@ -28,6 +30,6 @@ If a profile warning appears, open the official app and check its sign-in state.
 
 The matching **qr-login-source.zip** contains the helper's managed source, dependency locks and build instructions. To check a download in PowerShell, run `Get-FileHash .\qr-login-windows-x64.zip -Algorithm SHA256` and compare the result with **SHA256SUMS** on the release page. The archive includes a separate digest for the EXE.
 
-The WinUI sign-in page is a separate source integration. Running the helper leaves the installed client's UI unchanged. The full client build requires the upstream Windows tools and has not been validated as a complete application here.
+The WinUI sign-in page is a separate source integration. Running the helper leaves the installed client's UI unchanged. The full client compiled on Windows, and an isolated WinUI window exercised the QR controls with synthetic data. See the [test scope and instructions](testing.md#winui) for details.
 
 Changes are licensed under GPL-3.0-or-later. See the accompanying license, attribution and third-party notices.

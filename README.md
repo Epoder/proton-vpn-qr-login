@@ -6,7 +6,11 @@ Use a signed-in phone to start a Proton VPN session on a Linux or Windows PC. Th
 
 ## Release status
 
-**v0.1.0 ships the Linux package and source for both platforms.** VirusTotal reported a Bkav detection on both the Windows ZIP and the EXE. The cause is unresolved. The Windows binaries are withheld. See the [scan results and limitations](docs/scan-results.md).
+> **Windows antivirus warning**
+>
+> Bkav reported `W32.Malware.133BA7B0` for both the unsigned Windows helper and its ZIP. The detection remains unresolved. Keep antivirus protection enabled and do not run a flagged copy. Review the [scan results and investigation](docs/scan-results.md).
+
+The [v0.1.0 prerelease](https://github.com/Epoder/proton-vpn-qr-login/releases/tag/v0.1.0) includes the Linux overlay, the Windows x64 companion, corresponding source and checksums.
 
 ## Choose a download
 
@@ -15,10 +19,10 @@ Download from [Releases](https://github.com/Epoder/proton-vpn-qr-login/releases)
 | Platform | Download | How to start |
 | --- | --- | --- |
 | [Linux GTK](docs/linux.md) | `qr-login-linux.zip` | Install the supported GTK client and Python QR renderer. Quit the tray process. Run `./launch --check`, then `./launch`. |
-| [Windows 10 or 11 x64](docs/windows.md) | Source only | The companion targets client 5.1.10. Review the [scan reports](docs/scan-results.md) before evaluating the code. |
+| [Windows 10 or 11 x64](docs/windows.md) | `qr-login-windows-x64.zip` | The Windows Forms companion targets Proton VPN 5.1.10. Review the [unresolved detection](docs/scan-results.md) first. |
 | [Source and build tools](docs/build.md) | `qr-login-source.zip` | Includes the managed helper source, Linux overlay, tests, integration changes and dependency locks. |
 
-Linux adds a button to the GTK sign-in screen. Windows uses a separate helper. An optional WinUI integration is in the source tree. No VPN drivers or VPN service are bundled.
+Linux adds a button to the GTK sign-in screen. The Windows ZIP contains a separate helper. An optional [WinUI integration](docs/testing.md#winui) is available in the source tree. No VPN drivers or VPN service are bundled.
 
 ## Sign in
 

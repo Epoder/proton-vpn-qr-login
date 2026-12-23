@@ -8,12 +8,13 @@ The original Linux and Windows implementations were tested manually with a phone
 | --- | --- |
 | GTK unit tests | 959 passed, including 38 QR cases. One existing demo skipped because it requires libadwaita 1.7. |
 | Packaged GTK launcher | The installed app loaded the overlay. A simulated phone approval reached the native authenticated callback after explicit confirmation. |
-| Windows authentication suite | 42 passed. Includes cancellation, timeouts, rate limiting, rejected identities and concurrent sign-in. |
-| Windows profile fixture | 28 checks passed under Wine, including a protected settings round trip and rejection of changed or invalid profiles. |
+| Windows authentication suite | All 42 tests passed on Windows. Cases include cancellation, timeouts, rate limiting, rejected identities and concurrent sign-in. |
+| Windows profile fixture | All 28 checks passed on Windows and under Wine, including a protected settings round trip and rejection of changed or invalid profiles. |
 | Windows Forms companion | A simulated sign-in under Wine stored the fixture session only after account confirmation. |
-| Release builds | Compared SHA-256 digests after building the helper and overlay again in a separate directory. |
+| WinUI integration | The full x64 client and sign-in XAML compiled on Windows. A separate native test window exercised the QR controls. See [WinUI](#winui). |
+| Release builds | Rebuilt from the public tag and from the corresponding source. All three ZIPs and the Windows EXE matched the published bytes. |
 
-The tests produced upstream deprecation, package and compiler warnings. A Wine test cannot establish native Windows data protection behavior. The optional WinUI source has not been built end to end. Login persistence after reboot, VPN routing and leak protection have not been independently evaluated.
+The tests produced upstream deprecation, package and compiler warnings. Login persistence after reboot, VPN routing and leak protection have not been independently evaluated. Passing tests do not resolve the [Windows antivirus detection](scan-results.md).
 
 ## Run the tests
 
@@ -29,6 +30,8 @@ HOME="$test_home" XDG_CONFIG_HOME="$test_home/config" XDG_CACHE_HOME="$test_home
 
 For the QR cases alone, replace `tests/unit` with `tests/unit/widgets/login/test_qr_login.py`. The test transport, session store and VPN data are synthetic. Do not copy a live profile into the test directory.
 
+All 38 QR cases passed with the default session bus configuration. In the restricted build environment, an unrelated tray test initially failed because D-Bus could not query AppArmor policy on a read-only filesystem. The full suite passed on a dedicated test bus with one upstream demo skipped. No host policy changes were made.
+
 Run the Windows tests from `build/windows` with the pinned SDK.
 
 ```powershell
@@ -37,6 +40,38 @@ dotnet run --project src/Client/ProtonVPN.QrLauncher.Tests/ProtonVPN.QrLauncher.
 ```
 
 The profile test creates a temporary fixture. Windows runs the additional data protection and file replacement checks. To cross-build these projects on Linux, pass `-p:EnableWindowsTargeting=true`. The full upstream test suite has its own dependencies and license terms, separate from the components shipped in the helper.
+
+## WinUI
+
+The [Windows workflow](../.github/workflows/windows.yml) and [test host](../tests/winui) were added after the release tag. The [Windows run](https://github.com/Epoder/proton-vpn-qr-login/actions/runs/51362234740) uses the same client changes as v0.1.0. It runs two independent jobs.
+
+- **client** builds the full patched client on Windows Server 2025 and verifies that the generated XAML includes the QR confirmation control. It then tests the authentication code and Windows data protection with a temporary profile.
+- **qr-panel** opens a native WinUI window. The host uses the patched page's QR button, panel, English strings and event handlers. A simulated service returns an offline image and a fictional account. The test checks rendering, cancellation, timeout, retry and cleanup. It verifies that the page hides service exception details, clears the QR image before showing the account, discards a declined identity and accepts a subsequent identity only after a click on the PC.
+
+This test substitutes the surrounding page and service. It does not exercise a live phone approval inside the complete WinUI client, install a driver or establish a VPN tunnel. The released EXE is the separate Windows Forms companion.
+
+To repeat both jobs, run **Windows client checks** from the Actions tab of a GitHub repository with the workflow enabled. For the panel alone, use the main branch on Windows x64 with the pinned SDK and the Windows build tools required by the upstream client. Prepare a fresh `build/windows` tree as described in [the build guide](build.md), then run these PowerShell commands from the project root in an interactive desktop session.
+
+```powershell
+python tests/winui/prepare.py build/windows build/smoke
+if ($LASTEXITCODE) { throw 'Failed to prepare WinUI controls' }
+dotnet build build/smoke/Smoke.csproj -c Release -p:Platform=x64 -r win-x64 -o build/app -m:1
+if ($LASTEXITCODE) { throw 'Failed to build WinUI test host' }
+Push-Location build/app
+try {
+    Remove-Item smoke-result.txt -ErrorAction SilentlyContinue
+    $app = Start-Process ./Smoke.exe -PassThru -WorkingDirectory $PWD
+    if (!$app.WaitForExit(60000)) {
+        $app.Kill()
+        throw 'WinUI test timed out'
+    }
+    $result = Get-Content smoke-result.txt -Raw -ErrorAction Stop
+    if ($app.ExitCode -ne 0 -or $result -notmatch '^PASS:') { throw "Test failed. $result" }
+    $result
+} finally {
+    Pop-Location
+}
+```
 
 ## Reporting problems
 
