@@ -2,6 +2,8 @@
 
 This is an experimental, unofficial modification of [Proton VPN for Windows 5.1.10](https://github.com/ProtonVPN/win-app/tree/52b9967ae9b196117adce7a52774dc148672b72c). It targets Windows 10 and 11 on x64. The separate helper is unsigned and has no administrator requirement. It handles a newly approved session, so only run a build you trust. You can review the patch and build it locally. Keep Windows security protections enabled.
 
+> **Release status** — v0.1.0 is source-only for Windows. Bkav flagged the ZIP and EXE on VirusTotal. The detection remains unresolved. Do not run a flagged build. See the [scan results](scan-results.md). The instructions below document the intended behavior for review.
+
 ## Use the separate sign-in window
 
 1. Install the [official Proton VPN app](https://protonvpn.com/download-windows) and open it once. This build targets the settings format from 5.1.10. Other versions are unverified. If your app is already signed in, you can continue using it as usual. The helper refuses to replace a sign-in. Signing out may disconnect the VPN.

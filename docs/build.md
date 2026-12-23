@@ -2,6 +2,8 @@
 
 The reference build runs on Linux x86-64. It produces the Linux overlay, the self-contained Windows x64 companion, their corresponding source and a checksum manifest. It does not rebuild the complete Proton VPN clients or their drivers.
 
+Use the exact **v0.1.0** tag to reproduce that release. The main branch includes later documentation. The release manifest covers the two published ZIPs. The local verifier checks all three build products, including the [withheld Windows candidate](scan-results.md). It never needs to run the Windows executable.
+
 ## Requirements
 
 - Git, Python 3.12 or later and the official **.NET SDK 10.0.405** for Linux x64. The SDK version is pinned in [global.json](../global.json) with roll-forward disabled. The release was built with Python 3.14.

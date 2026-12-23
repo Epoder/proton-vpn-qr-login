@@ -4,6 +4,10 @@ Use a signed-in phone to start a Proton VPN session on a Linux or Windows PC. Th
 
 **Unofficial and experimental.** This project is independent of Proton AG. It handles real sign-in sessions and relies on internal client interfaces. Review the code and compatibility notes before using it. The Windows helper is unsigned.
 
+## Release status
+
+**v0.1.0 ships the Linux package and source for both platforms.** VirusTotal reported a Bkav detection on both the Windows ZIP and the EXE. The cause is unresolved. The Windows binaries are withheld. See the [scan results and limitations](docs/scan-results.md).
+
 ## Choose a download
 
 Download from [Releases](https://github.com/Epoder/proton-vpn-qr-login/releases). Compare the ZIP's SHA-256 with the published **SHA256SUMS** before extracting it. Build instructions and matching source are available for each release.
@@ -11,7 +15,7 @@ Download from [Releases](https://github.com/Epoder/proton-vpn-qr-login/releases)
 | Platform | Download | How to start |
 | --- | --- | --- |
 | [Linux GTK](docs/linux.md) | `qr-login-linux.zip` | Install the supported GTK client and Python QR renderer. Quit the tray process. Run `./launch --check`, then `./launch`. |
-| [Windows 10 or 11 x64](docs/windows.md) | `qr-login-windows-x64.zip` | Open the official 5.1.10 client once, leave it signed out and quit from the tray. Run `VpnPhoneSignIn.exe` as the same Windows user. |
+| [Windows 10 or 11 x64](docs/windows.md) | Source only | The companion targets client 5.1.10. Review the [scan reports](docs/scan-results.md) before evaluating the code. |
 | [Source and build tools](docs/build.md) | `qr-login-source.zip` | Includes the managed helper source, Linux overlay, tests, integration changes and dependency locks. |
 
 Linux adds a button to the GTK sign-in screen. Windows uses a separate helper. An optional WinUI integration is in the source tree. No VPN drivers or VPN service are bundled.
