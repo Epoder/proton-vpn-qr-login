@@ -6,4 +6,4 @@ Changes made in December 2026 include the QR receiver, local confirmation screen
 
 OpenAI Codex assisted with implementation, review, tests, packaging and documentation. A human tested sign-in with a phone. AI assistance does not constitute a security audit.
 
-The Windows package includes third-party components under their own licenses. See Licenses/Dependencies.txt and the accompanying texts. Installed operating systems, external VPN clients and the hosted Proton service are separate requirements. Corresponding source and build scripts accompany the release in qr-login-source.zip.
+The Windows package includes third-party components under their own licenses. See LICENSES/Dependencies.txt and the accompanying texts. Installed operating systems, external VPN clients and the hosted Proton service are separate requirements. Corresponding source and build scripts accompany the companion in qr-login-source.zip and the integrated WinUI client in qr-login-winui-source.zip.

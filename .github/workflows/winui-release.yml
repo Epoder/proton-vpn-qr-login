@@ -7,6 +7,10 @@ on:
     paths:
       - '.github/workflows/winui-release.yml'
       - 'winui/**'
+      - 'docs/winui.md'
+      - 'NOTICE.md'
+      - 'LICENSE'
+      - 'LICENSES/**'
       - 'windows/**'
       - 'tools/prepare.py'
       - 'global.json'
@@ -27,8 +31,17 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
         with:
           global-json-file: global.json
-      - name: Build a fresh Windows client
+      - name: Build from the Git checkout
+        if: matrix.copy == 'one'
         run: python winui/build.py C:/qrbuild
+      - name: Rebuild from the extracted source package
+        if: matrix.copy == 'two'
+        run: |
+          python winui/build.py C:/inputs --source-only
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m zipfile -e C:/inputs/dist/qr-login-winui-source.zip C:/s
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python C:/s/winui/build.py C:/qrbuild
       - name: Preserve the build manifests
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -37,11 +50,26 @@ jobs:
           path: C:/qrbuild/report/
           if-no-files-found: error
           retention-days: 2
-      - name: Collect client for local validation
-        if: matrix.copy == 'one'
+      - name: Collect both complete distributions
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: client-${{ matrix.copy }}
-          path: C:/qrbuild/app/
+          path: C:/qrbuild/dist/
           if-no-files-found: error
           retention-days: 2
+  compare:
+    runs-on: ubuntu-24.04
+    needs: build
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: client-*
+          path: builds
+      - name: Require matching binaries and matching corresponding source
+        run: python3 winui/compare.py builds/client-one builds/client-two
