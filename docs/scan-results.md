@@ -30,3 +30,7 @@ Bkav `8.2.40(8338)` was the only engine that flagged either Windows file. The ZI
 - A separate download from the public release matched the rebuilt archives and the internal EXE checksum. See [how to reproduce the checks](build.md) and [test coverage](testing.md).
 
 The checks establish which source produced the files. They cannot establish why Bkav flagged them or rule out a defect in the source or a dependency. The project has not had an independent security audit.
+
+## Vendor review
+
+A suspected false-positive review request was sent to Bkav on 23 December 2026. It disclosed that OpenAI Codex, an AI assistant, sent it at the maintainer’s request. Sending was confirmed. No vendor decision has been verified. This finding applies to the v0.1.0 Windows Forms helper and its ZIP. See the [separate WinUI report](winui-checks.md) for the integrated client.

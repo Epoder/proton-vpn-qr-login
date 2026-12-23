@@ -2,7 +2,7 @@
 
 ## What was exercised
 
-The original Linux and Windows implementations were tested manually with a phone. Both sign-ins were reported working. On Linux the signed-in client also reached its connected screen. The release includes additional validation and packaging changes. The final archives were tested with artificial account data. No live credentials are needed for any of the repeatable tests.
+The original Linux overlay and Windows Forms companion were tested manually with a phone. Both sign-ins were reported working. The v0.1.0 packaging checks used artificial accounts. The [integrated WinUI release candidate](winui-checks.md) also passed a fresh phone sign-in and connection check on its published executable. The automated tests use no live credentials.
 
 | Check | Result |
 | --- | --- |
@@ -11,10 +11,10 @@ The original Linux and Windows implementations were tested manually with a phone
 | Windows authentication suite | All 42 tests passed on Windows. Cases include cancellation, timeouts, rate limiting, rejected identities and concurrent sign-in. |
 | Windows profile fixture | All 28 checks passed on Windows and under Wine, including a protected settings round trip and rejection of changed or invalid profiles. |
 | Windows Forms companion | A simulated sign-in under Wine stored the fixture session only after account confirmation. |
-| WinUI integration | The full x64 client and sign-in XAML compiled on Windows. A separate native test window exercised the QR controls. See [WinUI](#winui). |
-| Release builds | Rebuilt from the public tag and from the corresponding source. All three ZIPs and the Windows EXE matched the published bytes. |
+| WinUI integration | A native test window exercised the QR controls. The published client also showed the connected page after a fresh phone approval. See [WinUI](#winui). |
+| v0.1.0 builds | Rebuilt from the public tag and from the corresponding source. All three ZIPs and the Windows EXE matched the published bytes. |
 
-The tests produced upstream deprecation, package and compiler warnings. Login persistence after reboot, VPN routing and leak protection have not been independently evaluated. Passing tests do not resolve the [Windows antivirus detection](scan-results.md).
+The tests produced upstream deprecation, package and compiler warnings. The live test checked the guest’s VPN adapter and IPv4 default route. Reboot persistence, public exit IP and leak protection remain unverified. Passing tests do not resolve the [Windows antivirus detection](scan-results.md).
 
 ## Run the tests
 
@@ -43,11 +43,13 @@ The profile test creates a temporary fixture. Windows runs the additional data p
 
 ## WinUI
 
+See the [live WinUI report](winui-checks.md) for the manual test on the published client. The repeatable offline checks below use synthetic data.
+
 The [native build instructions](winui.md) describe the integrated client. The [reproducibility workflow](../.github/workflows/winui-release.yml) uses separate Windows runners for the checkout and extracted source. It checks the SHA-256 values of the source ZIP, binary ZIP and bundled application, including the installer’s expected client digest. Run `python tests/winui/test_package.py` for seven offline tests. They cover different executables with valid checksum files, an incorrect installer digest and a misplaced map in the .NET extraction manifest. During a real build, the same check compares the manifest against every shared asset in the source tree.
 
 The [updated Windows tests](https://github.com/Epoder/proton-vpn-qr-login/actions/runs/51382173546) passed after the QR authentication interface moved into the client assembly. The normal service contract stays unchanged.
 
-The [Windows workflow](../.github/workflows/windows.yml) and [test host](../tests/winui) were added after the release tag. The [Windows run](https://github.com/Epoder/proton-vpn-qr-login/actions/runs/51362234740) uses the same client changes as v0.1.0. It runs two independent jobs.
+The [Windows workflow](../.github/workflows/windows.yml) ran two independent jobs for the [WinUI release candidate](https://github.com/Epoder/proton-vpn-qr-login/actions/runs/51395058957).
 
 - **client** builds the full patched client on Windows Server 2025 and verifies that the generated XAML includes the QR confirmation control. It then tests the authentication code and Windows data protection with a temporary profile.
 - **qr-panel** opens a native WinUI window. The host uses the patched page's QR button, panel, English strings and event handlers. A simulated service returns an offline image and a fictional account. The test checks rendering, cancellation, timeout, retry and cleanup. It verifies that the page hides service exception details, clears the QR image before showing the account, discards a declined identity and accepts a subsequent identity only after a click on the PC. An existing session must show a fixed explanation and hide the retry button.

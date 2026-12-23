@@ -5,12 +5,26 @@ import argparse
 import hashlib
 from pathlib import Path, PurePosixPath
 import stat
+import sys
 import zipfile
 
 LINUX = "qr-login-linux.zip"
 WINDOWS = "qr-login-windows-x64.zip"
 SOURCE = "qr-login-source.zip"
 EXE = "VpnPhoneSignIn.exe"
+
+# Digests of the published files, checked against independent rebuilds.
+# A user can check one download without trusting a checksum file next to it.
+WINUI = "winui-v0.2.0-rc.1"
+PUBLISHED = {
+    LINUX: ("v0.1.0", "0b04cfbb85c14bd134c233a600c95c29733417961519e4634fd8babbf1b6f1f5"),
+    SOURCE: ("v0.1.0", "4497a6ae5b9734233ddfa4b815120aee3373d3aa9a9a5a852da700aa23f59430"),
+    WINDOWS: ("v0.1.0", "7f814cb375a35da4dfb1a4dee64c77c989f5763ae6d9529b264f0d87d21077b3"),
+    EXE: ("v0.1.0", "fd130b085dfe6b12febe7cfdc90f481a20851262c9db72818a0faee505e744b1"),
+    "qr-login-winui-x64.zip": (WINUI, "fad60f12a55b8e353438f09718d687e99a82db8a8d9b3b71454a6c44a3830654"),
+    "qr-login-winui-source.zip": (WINUI, "6aeaf3a812957512abe969e62c891f06de7175d8f1ce9f80bd7f29a931e38296"),
+    "ProtonVPN.Client.exe": (WINUI, "b809daa96b5e679b203d6d3c99e6ba1144b74efc4d4afca29a7aa6188ef575a8"),
+}
 
 
 def require(condition, reason):
@@ -22,6 +36,23 @@ def digest(content):
     return hashlib.sha256(content).hexdigest()
 
 
+def file_digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_download(path):
+    """Verify the original filename and exact bytes without opening an archive."""
+    require(path.name in PUBLISHED, "Unknown download. Use the original release filename.")
+    release, expected = PUBLISHED[path.name]
+    require(path.is_file(), f"Expected a regular file named {path.name}")
+    require(file_digest(path) == expected, f"Checksum mismatch for {path.name}. Do not run it.")
+    if path.name in (WINDOWS, EXE):
+        print("Warning! Bkav flagged the v0.1.0 Windows Forms companion. Do not run a flagged copy.",
+              file=sys.stderr)
+    return release, expected
+
+
 def verify(root):
     sums = (root / "SHA256SUMS").read_text(encoding="ascii").splitlines()
     expected = {LINUX, WINDOWS, SOURCE}
@@ -31,7 +62,7 @@ def verify(root):
         require(name in expected, "Unexpected or repeated filename")
         expected.remove(name)
         path = root / name
-        require(digest(path.read_bytes()) == checksum, f"Checksum mismatch: {name}")
+        require(file_digest(path) == checksum, f"Checksum mismatch: {name}")
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()
             require(names == sorted(set(names)), "Unsorted or duplicate members")
@@ -66,5 +97,20 @@ def verify(root):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", nargs="?", type=Path, default=Path("dist"))
-    verify(parser.parse_args().directory)
+    parser.add_argument("--published", action="store_true",
+                        help="Check one published ZIP or EXE against the hashes in this script")
+    parser.add_argument("path", nargs="?", type=Path,
+                        help="File for --published, or a Linux and companion build directory (default dist)")
+    args = parser.parse_args()
+    try:
+        if args.published:
+            if args.path is None:
+                parser.error("--published requires a file")
+            tag, checksum = check_download(args.path)
+            print(f"{checksum}  {args.path.name}  (matches {tag})")
+        else:
+            verify(args.path or Path("dist"))
+    except OSError as error:
+        parser.error(error.strerror or "Could not read the file")
+    except (ValueError, zipfile.BadZipFile, KeyError) as error:
+        parser.error(str(error))
