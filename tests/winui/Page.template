@@ -1,0 +1,23 @@
+<Page x:Class="ProtonVPN.Client.UI.Login.Pages.SignInPageView"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:local="using:ProtonVPN.Client.UI.Login.Pages"
+      x:DefaultBindMode="OneWay">
+    <Page.Resources>
+        <Style x:Key="LargeOffsetScrollViewer" TargetType="ScrollViewer"/>
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button"/>
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button"/>
+        <local:VisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    </Page.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <StackPanel x:Name="CredentialsPanel" Grid.Row="2">
+            <!-- start -->
+        </StackPanel>
+        <!-- panel -->
+    </Grid>
+</Page>
