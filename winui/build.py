@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -47,7 +48,7 @@ def main():
         raise RuntimeError('The XAML compiler requires a Windows x64 build host')
     cache = base / 'packages'
     env = dict(os.environ, NUGET_PACKAGES=str(cache), DOTNET_CLI_TELEMETRY_OPTOUT='1',
-               DOTNET_NOLOGO='1', DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE='true')
+               DOTNET_NOLOGO='1', DOTNET_PROCESSOR_COUNT='2', DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE='true')
     if not args.refresh_locks:
         locks = json.loads(LOCK.read_bytes())
         for name, lock in locks.items():
@@ -60,7 +61,7 @@ def main():
              '-p:Configuration=Release', '-p:Deterministic=true', '-p:ContinuousIntegrationBuild=true',
              '-p:EnableSourceControlManagerQueries=false', '-p:EnableSourceLink=false',
              '-p:IncludeSourceRevisionInInformationalVersion=false', '-p:DebugType=none',
-             '-p:DebugSymbols=false', f'-p:PathMap={base}=/_/build']
+             '-p:DebugSymbols=false', '-p:ConcurrentBuild=false', '-p:EmitCompilerGeneratedFiles=true', f'-p:PathMap={base}=/_/build']
     def run(*cmd):
         subprocess.run(['dotnet', *cmd, *flags], cwd=src, env=env, check=True)
     run('restore', APP, '--use-lock-file' if args.refresh_locks else '--locked-mode',
@@ -82,6 +83,13 @@ def main():
             raise RuntimeError(f'Missing {filename}')
     files = {f.relative_to(target).as_posix(): sha(f) for f in target.rglob('*') if f.is_file()}
     write_json(report/'files.json', files)
+    for assembly in ('ProtonVPN.Client', 'ProtonVPN.Client.Core', 'ProtonVPN.Client.Common.UI'):
+        project = next(src.rglob(assembly + '.csproj')).parent
+        for generated in (project/'obj').rglob('*.cs'):
+            dest = report/'generated'/assembly/generated.relative_to(project/'obj')
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(generated, dest)
+        shutil.copyfile(target/(assembly+'.dll'), report/(assembly+'.dll'))
     print(f'Compiled WinUI client with {len(files)} files and {len(packs)} pinned NuGet archives.')
 
 

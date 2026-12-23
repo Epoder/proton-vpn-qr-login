@@ -7,6 +7,9 @@ on:
     paths:
       - '.github/workflows/winui-release.yml'
       - 'winui/**'
+      - 'windows/**'
+      - 'tools/prepare.py'
+      - 'global.json'
 permissions:
   contents: read
 jobs:
@@ -25,7 +28,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Build a fresh Windows client
-        run: python winui/build.py C:/qrbuild --refresh-locks
+        run: python winui/build.py C:/qrbuild
       - name: Preserve the build manifests
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

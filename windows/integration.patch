@@ -65,18 +65,6 @@ index 37a1136a8fdac0538af4def204474618e37436b9..a94321150a52e1f2e9453b91514c1f40
    <data name="SignIn_Form_Title" xml:space="preserve">
      <value>Sign in</value>
    </data>
-diff --git a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth.Contracts/IUserAuthenticator.cs b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth.Contracts/IUserAuthenticator.cs
-index 170b9e4c0d79e0b1b0d4c3d5219b9c6edb850314..0a4763ef6316263f73efd06651199a978fd4739d 100644
---- a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth.Contracts/IUserAuthenticator.cs
-+++ b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth.Contracts/IUserAuthenticator.cs
-@@ -37,6 +37,7 @@ public interface IUserAuthenticator
- 
-     Task<SsoAuthResult> StartSsoAuthAsync(string username);
-     Task<AuthResult> CompleteSsoAuthAsync(string ssoResponseToken);
-+    Task<AuthResult> LoginWithQrAsync(IQrSignInView view, CancellationToken token);
-     Task<AuthResult> LoginUserAsync(string username, SecureString password);
-     Task<AuthResult> SendTwoFactorCodeAsync(string code);
-     Task<AuthResult> AuthenticateWithSecurityKeyAsync();
 diff --git a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/ProtonVPN.Client.Logic.Auth.csproj b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/ProtonVPN.Client.Logic.Auth.csproj
 index 1362640a6f89a4a13c6766df20623611cd0b5a51..8521a9f22ca02604e064e3b0738ecbfca8031d2b 100644
 --- a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/ProtonVPN.Client.Logic.Auth.csproj
@@ -96,10 +84,18 @@ index 1362640a6f89a4a13c6766df20623611cd0b5a51..8521a9f22ca02604e064e3b0738ecbfc
          <ProjectReference Include="..\..\..\Common\ProtonVPN.Client.Common\ProtonVPN.Client.Common.csproj" />
          <ProjectReference Include="..\..\..\EventMessaging\ProtonVPN.Client.EventMessaging.Contracts\ProtonVPN.Client.EventMessaging.Contracts.csproj" />
 diff --git a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator.cs b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator.cs
-index 0983a03c6b07496eef6494a8c59c3f36731d8553..81bbb5c50d2ebf1391a4f7d59bf4da1688ad92f0 100644
 --- a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator.cs
 +++ b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator.cs
-@@ -119,6 +119,35 @@ public class UserAuthenticator : IUserAuthenticator,
+@@ -43,7 +43,7 @@
+ 
+ namespace ProtonVPN.Client.Logic.Auth;
+ 
+-public class UserAuthenticator : IUserAuthenticator,
++public class UserAuthenticator : IUserAuthenticator, IQrAuthenticator,
+     IEventMessageReceiver<ClientOutdatedMessage>,
+     IEventMessageReceiver<NoVpnConnectionsAssignedMessage>
+ {
+@@ -119,6 +119,35 @@
          _tokenClient.RefreshTokenExpired += OnTokenExpired;
      }
  
@@ -136,11 +132,24 @@ index 0983a03c6b07496eef6494a8c59c3f36731d8553..81bbb5c50d2ebf1391a4f7d59bf4da16
      {
          SetAuthenticationStatus(AuthenticationStatus.LoggingIn);
 diff --git a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml
-index efbde201c216641bd9ba28a92ff78db7fa86e68f..7f74939e0d4482324be4fd461bfddb3d03e4376f 100644
 --- a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml
 +++ b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml
-@@ -62,7 +62,7 @@ along with ProtonVPN.  If not, see <https://www.gnu.org/licenses/>.
+@@ -52,7 +52,7 @@
+         </custom:GhostButton>
+ 
+         <StackPanel Grid.Row="1"
+-                    Margin="0,0,0,32"
++                    Margin="0,0,0,20"
+                     Spacing="8">
+             <TextBlock Foreground="{ThemeResource TextNormColorBrush}"
+                        Style="{ThemeResource TitleTextBlockStyle}"
+@@ -60,9 +60,12 @@
+             <TextBlock Foreground="{ThemeResource TextWeakColorBrush}"
+                        Style="{ThemeResource BodyTextBlockStyle}"
                         Text="{x:Bind ViewModel.Localizer.Get('SignIn_Form_Description')}" />
++            <TextBlock Text="Unofficial QR build" TextWrapping="Wrap"
++                       Style="{ThemeResource CaptionTextBlockStyle}"
++                       Foreground="{ThemeResource TextWeakColorBrush}" />
          </StackPanel>
  
 -        <ScrollViewer Grid.Row="2"
@@ -148,11 +157,10 @@ index efbde201c216641bd9ba28a92ff78db7fa86e68f..7f74939e0d4482324be4fd461bfddb3d
                        Style="{StaticResource LargeOffsetScrollViewer}">
              <StackPanel Spacing="16">
  
-@@ -101,6 +101,14 @@ along with ProtonVPN.  If not, see <https://www.gnu.org/licenses/>.
-                             Style="{StaticResource PrimaryButtonStyle}"
+@@ -102,6 +105,14 @@
                              Content="{x:Bind ViewModel.Localizer.Get('SignIn_Form_SignIn')}" />
  
-+                    <Button HorizontalAlignment="Stretch"
+                     <Button HorizontalAlignment="Stretch"
 +                            AutomationProperties.AutomationId="QrSignInButton"
 +                            Click="OnQrClick"
 +                            Content="{x:Bind ViewModel.Localizer.Get('SignIn_Qr_Start')}"
@@ -160,10 +168,11 @@ index efbde201c216641bd9ba28a92ff78db7fa86e68f..7f74939e0d4482324be4fd461bfddb3d
 +                            Style="{StaticResource SecondaryButtonStyle}"
 +                            Visibility="{x:Bind ViewModel.IsSrpFormType, Converter={StaticResource BooleanToVisibilityConverter}}" />
 +
-                     <Button HorizontalAlignment="Stretch"
++                    <Button HorizontalAlignment="Stretch"
                              HorizontalContentAlignment="Center"
                              AutomationProperties.AutomationId="CreateAccountButton"
-@@ -139,6 +147,27 @@ along with ProtonVPN.  If not, see <https://www.gnu.org/licenses/>.
+                             AutomationProperties.Name="{x:Bind ViewModel.Localizer.Get('SignIn_Form_CreateAccount')}"
+@@ -139,6 +150,27 @@
              </StackPanel>
          </ScrollViewer>
  
@@ -205,13 +214,40 @@ index 5d8802c2c32634d33853d449a880f2d134e0e873..53995ea1b563654ea85e7b74d3ae2991
      }
  
 diff --git a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageViewModel.cs b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageViewModel.cs
-index 258738b36d13be8b73ccb71e8bf67d258d101137..2a736894ec63427cfb5230114d9db159f7c5abe9 100644
 --- a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageViewModel.cs
 +++ b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageViewModel.cs
-@@ -188,6 +188,26 @@ public partial class SignInPageViewModel : LoginPageViewModelBase
+@@ -47,6 +47,7 @@
+ {
+     private readonly IUrlsBrowser _urlsBrowser;
+     private readonly IUserAuthenticator _userAuthenticator;
++    private readonly IQrAuthenticator _qrAuthenticator;
+     private readonly IEventMessageSender _eventMessageSender;
+     private readonly IApiAvailabilityVerifier _apiAvailabilityVerifier;
+     private readonly IGuestHoleManager _guestHoleManager;
+@@ -122,6 +123,7 @@
+         ILoginViewNavigator parentViewNavigator,
+         IUrlsBrowser urlsBrowser,
+         IUserAuthenticator userAuthenticator,
++        IQrAuthenticator qrAuthenticator,
+         IEventMessageSender eventMessageSender,
+         IApiAvailabilityVerifier apiAvailabilityVerifier,
+         IGuestHoleManager guestHoleManager,
+@@ -134,6 +136,7 @@
+     {
+         _urlsBrowser = urlsBrowser;
+         _userAuthenticator = userAuthenticator;
++        _qrAuthenticator = qrAuthenticator;
+         _eventMessageSender = eventMessageSender;
+         _apiAvailabilityVerifier = apiAvailabilityVerifier;
+         _guestHoleManager = guestHoleManager;
+@@ -184,6 +187,26 @@
          }
-     }
- 
+         finally
+         {
++            IsSigningIn = false;
++        }
++    }
++
 +    public async Task SignInWithQrAsync(IQrSignInView view, CancellationToken token)
 +    {
 +        if (IsSigningIn) return;
@@ -222,16 +258,12 @@ index 258738b36d13be8b73ccb71e8bf67d258d101137..2a736894ec63427cfb5230114d9db159
 +            Password = new();
 +            OnPasswordClearRequested?.Invoke(this, EventArgs.Empty);
 +            _eventMessageSender.Send(new LoginStateChangedMessage(LoginState.Authenticating));
-+            AuthResult result = await _userAuthenticator.LoginWithQrAsync(view, token);
++            AuthResult result = await _qrAuthenticator.LoginWithQrAsync(view, token);
 +            if (result.Success) HandleSuccess();
 +            else HandleError(result);
 +        }
 +        finally
 +        {
-+            IsSigningIn = false;
-+        }
-+    }
-+
-     private bool ValidateForm()
-     {
-         switch (SignInFormType)
+             IsSigningIn = false;
+         }
+     }

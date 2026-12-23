@@ -40,5 +40,5 @@ ET.parse(out / "SignInPageView.xaml")
 for item in ("App.xaml", "App.xaml.cs", "SignInPageView.xaml.cs", "Smoke.csproj"):
     shutil.copyfile(Path(__file__).with_name(item), out / item)
 for item in (pages / "SignInPageView.Qr.cs", client / "ProtonVPN.Client/app.manifest",
-             client / "Logic/Auth/ProtonVPN.Client.Logic.Auth.Contracts/IQrSignInView.cs"):
+             client / "Logic/Auth/ProtonVPN.Client.Logic.Auth/IQrSignInView.cs"):
     shutil.copyfile(item, out / item.name)
