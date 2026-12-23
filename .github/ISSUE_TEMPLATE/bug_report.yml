@@ -1,0 +1,33 @@
+name: QR sign-in problem
+description: Report a problem with the desktop client or download verifier.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report will be public.** Leave out screenshots, QR codes, account details, pairing links, credentials, settings files and logs.
+        For an unexpected account or exposed code, [review your sessions first](https://github.com/Epoder/proton-vpn-qr-login/blob/main/SECURITY.md).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Which component did you use?
+      options:
+        - Windows integrated WinUI client
+        - Linux GTK overlay
+        - Windows Forms companion
+        - Download verification or build tools
+        - Documentation
+  - type: input
+    id: versions
+    attributes:
+      label: Operating system, Proton VPN version and QR release tag
+      placeholder: Windows 11 x64, Proton VPN 5.1.10, winui-v0.2.0-rc.1
+  - type: input
+    id: stage
+    attributes:
+      label: Last step reached or bracketed error label
+      placeholder: Waiting for phone approval
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened and what did you expect?
+      description: Describe the steps in plain text with fictional account data. Keep sensitive information private.

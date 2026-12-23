@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Offline tests for single-file release checks. No executable fixtures."""
+"""Offline tests for individual downloads and complete releases. No executable fixtures."""
 from contextlib import redirect_stderr
 import hashlib
 import io
@@ -60,6 +60,82 @@ class DownloadTests(unittest.TestCase):
                                  "--published", str(self.file)], text=True, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn(str(self.folder), result.stderr)
+
+
+class PublishedDirectoryTests(unittest.TestCase):
+    """Each release has its own ZIPs and a file named SHA256SUMS."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.client = self.root / "qr-login-winui-x64.zip"
+        self.source = self.root / "qr-login-winui-source.zip"
+        self.manifest = self.root / "SHA256SUMS"
+        self.client.write_bytes(b"client")
+        self.source.write_bytes(b"source")
+        self.write_manifest()
+        pins = {item.name: (verify.WINUI, verify.file_digest(item))
+                for item in (self.client, self.source)}
+        self.enterContext(patch.dict(verify.PUBLISHED, pins))
+
+    def write_manifest(self):
+        lines = [f"{verify.file_digest(p)}  {p.name}\n" for p in (self.source, self.client)]
+        self.manifest.write_bytes("".join(lines).encode("ascii"))
+
+    def test_exact_release(self):
+        self.assertEqual(verify.check_release(self.root), verify.WINUI)
+
+    def test_missing_archive(self):
+        self.source.unlink()
+        with self.assertRaisesRegex(ValueError, "complete release"):
+            verify.check_release(self.root)
+
+    def test_mixed_releases(self):
+        (self.root / verify.LINUX).write_bytes(b"other release")
+        with self.assertRaisesRegex(ValueError, "complete release"):
+            verify.check_release(self.root)
+
+    def test_changed_zip(self):
+        self.source.write_bytes(b"replacement")
+        with self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            verify.check_release(self.root)
+
+    def test_changed_zip_and_rewritten_manifest(self):
+        self.source.write_bytes(b"replacement")
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, "SHA256SUMS"):
+            verify.check_release(self.root)
+
+    def test_untrusted_manifest_does_not_choose_paths(self):
+        self.manifest.write_bytes(b"0" * 64 + b"  ../private.txt\n")
+        with self.assertRaisesRegex(ValueError, "SHA256SUMS"):
+            verify.check_release(self.root)
+
+    def make_symlink(self, link, target):
+        try:
+            link.symlink_to(target, target_is_directory=target.is_dir())
+        except OSError:
+            self.skipTest("Creating symlinks is unavailable")
+
+    def test_download_symlink(self):
+        target = self.client.rename(self.root / "other-file")
+        self.make_symlink(self.client, target)
+        with self.assertRaisesRegex(ValueError, "regular file"):
+            verify.check_download(self.client)
+
+    def test_manifest_symlink(self):
+        self.manifest.unlink()
+        self.make_symlink(self.manifest, self.source)
+        with self.assertRaisesRegex(ValueError, "regular SHA256SUMS"):
+            verify.check_release(self.root)
+
+    def test_folder_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            link = Path(tmp) / "download"
+            self.make_symlink(link, self.root)
+            with self.assertRaisesRegex(ValueError, "release folder"):
+                verify.check_release(link)
 
 
 if __name__ == "__main__":

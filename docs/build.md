@@ -4,17 +4,37 @@
 
 Before extracting a ZIP, compare its SHA-256 with the checksum from the same release. The [integrated WinUI client](https://github.com/Epoder/proton-vpn-qr-login/releases/tag/winui-v0.2.0-rc.1) and the [Linux overlay and Windows Forms companion](https://github.com/Epoder/proton-vpn-qr-login/releases/tag/v0.1.0) have separate checksum files.
 
-From a trusted checkout of the current main branch, Python 3.12 or newer can check a single ZIP or EXE offline. Keep the original file name. For example, run one of these commands with the path to your download.
+### Using built-in tools
 
-```sh
-python tools/verify.py --published qr-login-winui-x64.zip
-python tools/verify.py --published qr-login-linux.zip
-python tools/verify.py --published ProtonVPN.Client.exe
+Run the command for your platform in the download folder. Compare the full result with the line for the same file in `SHA256SUMS`. Letter case does not matter. If any digit differs, stop. The [WinUI reference hashes](winui-checks.md#files-tested) include the EXE inside the ZIP.
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath .\qr-login-winui-x64.zip
 ```
 
-The check streams the file and compares it with a digest embedded in [the verifier](../tools/verify.py). It never extracts or runs the download. It rejects unknown names and changed content even if a nearby checksum file was replaced. A match establishes byte equality. The v0.1.0 Windows Forms companion still carries a [Bkav warning](scan-results.md), even when its checksum matches.
+```sh
+sha256sum qr-login-linux.zip
+```
 
-The single-file option was added after the release tags. For the integrated Windows download, see the [WinUI rebuild instructions](winui.md#reproduce-the-packages) and [reference hashes](winui-checks.md#files-tested). Run `python tests/test_verify.py` from the main branch to exercise single-file verification.
+### Using the offline verifier
+
+From a trusted checkout of the current main branch, use Python 3.12 or newer. Keep the original file names. Replace the example paths with your downloads. On Linux, use `python3` if `python` is unavailable.
+
+```sh
+python tools/verify.py --published downloads/qr-login-winui-x64.zip
+python tools/verify.py --published downloads/qr-login-linux.zip
+python tools/verify.py --published extracted/ProtonVPN.Client.exe
+```
+
+To check **all** the published archives for one release, point the same command at a folder containing only its ZIPs and `SHA256SUMS`. The WinUI release has two ZIPs. The v0.1.0 release has three. Leave out GitHub’s automatically generated source snapshots. If you only need one file, use the single-file check above.
+
+```sh
+python tools/verify.py --published downloads/winui-v0.2.0-rc.1
+```
+
+The [verifier](../tools/verify.py) streams each file and compares it with a digest embedded in the script. It never extracts or runs a published download. It rejects changed files, symlinks and mixed releases. Folder mode checks the checksum list against the same embedded values before reading any ZIP. The v0.1.0 Windows Forms companion still carries a [Bkav warning](scan-results.md), even when its checksum matches.
+
+The `--published` option was added after the release tags. It checks files against known public releases. For custom builds, use the comparison steps below or the [WinUI rebuild instructions](winui.md#reproduce-the-packages). To reproduce the WinUI release from Git, use the [exact WinUI tag](https://github.com/Epoder/proton-vpn-qr-login/tree/winui-v0.2.0-rc.1).
 
 ## Reproduce the v0.1.0 archives
 

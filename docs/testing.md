@@ -16,6 +16,12 @@ The original Linux overlay and Windows Forms companion were tested manually with
 
 The tests produced upstream deprecation, package and compiler warnings. The live test checked the guest’s VPN adapter and IPv4 default route. Reboot persistence, public exit IP and leak protection remain unverified. Passing tests do not resolve the [Windows antivirus detection](scan-results.md).
 
+## Offline release checks
+
+Run `python3 -m unittest discover -v` from the repository root with Python 3.12 or newer. On Windows, use `python` in place of `python3`. This suite uses local fixtures and the standard library. It checks the download verifier, WinUI package comparison, documented links and scan hashes. It needs no account, client installation or network session.
+
+The [Release checks workflow](../.github/workflows/release-checks.yml) runs the suite on pull requests and pushes to main. The GTK and Windows client suites below have separate dependencies.
+
 ## Run the tests
 
 Prepare the full upstream trees as described in [the build guide](build.md). Tests for the GTK app need the upstream Python and system dependencies, the QR renderer, pytest and an isolated graphical session. Use a disposable home and private session bus. On Linux with Xvfb installed, run the following from the project root.
@@ -81,6 +87,6 @@ try {
 
 ## Reporting problems
 
-Include the client versions, platform, expected behavior, actual behavior and the step where it failed. Use fictional accounts and synthetic data for reproductions. Keep QR codes, selectors, tokens, credentials, profile files and raw logs private. If you suspect a session was exposed, revoke it in Proton Account before investigating.
+Include the client versions, platform, expected behavior, actual behavior and the step where it failed. Use fictional accounts and synthetic data for reproductions. Follow the [privacy and security guidance](../SECURITY.md) before posting an issue.
 
 A malware scan is a point-in-time check. An unsigned build may trigger reputation warnings. Keep platform protections enabled. Use the matching source to review or reproduce the binaries, or use the official client's built-in sign-in flow.

@@ -45,12 +45,37 @@ def check_download(path):
     """Verify the original filename and exact bytes without opening an archive."""
     require(path.name in PUBLISHED, "Unknown download. Use the original release filename.")
     release, expected = PUBLISHED[path.name]
-    require(path.is_file(), f"Expected a regular file named {path.name}")
+    require(not path.is_symlink() and path.is_file(), f"Expected a regular file named {path.name}")
     require(file_digest(path) == expected, f"Checksum mismatch for {path.name}. Do not run it.")
     if path.name in (WINDOWS, EXE):
         print("Warning! Bkav flagged the v0.1.0 Windows Forms companion. Do not run a flagged copy.",
               file=sys.stderr)
     return release, expected
+
+
+def check_release(folder):
+    """Verify one full release using only names and hashes from this checkout."""
+    require(not folder.is_symlink() and folder.is_dir(), "Expected a release folder without a symlink")
+    archives = {}
+    for name, (release, checksum) in PUBLISHED.items():
+        if name.endswith(".zip"):
+            archives.setdefault(release, {})[name] = checksum
+
+    names = {path.name for path in folder.iterdir()}
+    for release, entries in archives.items():
+        if names != set(entries) | {"SHA256SUMS"}:
+            continue
+        # Never use an untrusted checksum file to choose which paths to read.
+        expected = "".join(f"{entries[name]}  {name}\n" for name in sorted(entries)).encode("ascii")
+        manifest = folder / "SHA256SUMS"
+        require(not manifest.is_symlink() and manifest.is_file(), "Expected a regular SHA256SUMS file")
+        with manifest.open("rb") as stream:
+            require(stream.read(len(expected) + 1) == expected, f"SHA256SUMS differs from {release}")
+        for name in sorted(entries):
+            check_download(folder / name)
+        return release
+    raise ValueError("Use a folder containing one complete release (all ZIPs and SHA256SUMS only). "
+                     "To check one file, pass its path instead.")
 
 
 def verify(root):
@@ -98,16 +123,20 @@ def verify(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--published", action="store_true",
-                        help="Check one published ZIP or EXE against the hashes in this script")
+                        help="Check a published ZIP, EXE or complete release folder against known hashes")
     parser.add_argument("path", nargs="?", type=Path,
-                        help="File for --published, or a Linux and companion build directory (default dist)")
+                        help="Download for --published, or a Linux and companion build directory (default dist)")
     args = parser.parse_args()
     try:
         if args.published:
             if args.path is None:
-                parser.error("--published requires a file")
-            tag, checksum = check_download(args.path)
-            print(f"{checksum}  {args.path.name}  (matches {tag})")
+                parser.error("--published requires a file or release folder")
+            if args.path.is_dir():
+                tag = check_release(args.path)
+                print(f"All ZIPs and SHA256SUMS match {tag}.")
+            else:
+                tag, checksum = check_download(args.path)
+                print(f"{checksum}  {args.path.name}  (matches {tag})")
         else:
             verify(args.path or Path("dist"))
     except OSError as error:
