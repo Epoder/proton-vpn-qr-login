@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: WinUI reproducibility
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/winui-release.yml'
+      - 'winui/**'
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [one, two]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Build a fresh Windows client
+        run: python winui/build.py C:/qrbuild --refresh-locks
+      - name: Preserve the build manifests
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: manifests-${{ matrix.copy }}
+          path: C:/qrbuild/report/
+          if-no-files-found: error
+          retention-days: 2
+      - name: Collect client for local validation
+        if: matrix.copy == 'one'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: client-${{ matrix.copy }}
+          path: C:/qrbuild/app/
+          if-no-files-found: error
+          retention-days: 2
