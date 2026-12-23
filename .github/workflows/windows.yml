@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Windows client checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'windows/**'
+      - 'tools/prepare.py'
+      - 'global.json'
+      - 'tests/winui/**'
+permissions:
+  contents: read
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+jobs:
+  client:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+      - name: Apply integration to the pinned Windows client
+        run: python tools/prepare.py windows C:/qr/client
+      - name: Build the full WinUI client and compile its XAML
+        working-directory: C:/qr/client
+        run: |
+          dotnet build src/Client/ProtonVPN.Client/ProtonVPN.Client.csproj -c Release -p:Platform=x64 -r win-x64 -m:1 --nologo -clp:ErrorsOnly
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $page = Get-ChildItem src/Client/ProtonVPN.Client/obj -Recurse -Filter SignInPageView.g.cs
+          if (!$page -or !(Select-String -Path $page.FullName -Pattern 'QrConfirm')) {
+            throw 'The generated sign-in page is missing the QR controls.'
+          }
+          Write-Host 'The WinUI client and QR sign-in XAML compiled.'
+      - name: Test authentication with synthetic sessions
+        if: success() || failure()
+        working-directory: C:/qr/client
+        run: dotnet test src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth.Tests/ProtonVPN.Client.Logic.Auth.Tests.csproj -c Release -m:1 --nologo --verbosity quiet
+      - name: Test Windows data protection with a temporary profile
+        if: success() || failure()
+        working-directory: C:/qr/client
+        run: dotnet run --project src/Client/ProtonVPN.QrLauncher.Tests/ProtonVPN.QrLauncher.Tests.csproj -c Release --no-launch-profile
