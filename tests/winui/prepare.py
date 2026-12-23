@@ -16,8 +16,12 @@ panel = re.search(r'<ScrollViewer x:Name="QrPanel".*?</ScrollViewer>', view, re.
 button = re.search(r'<Button [^>]+AutomationProperties.AutomationId="QrSignInButton"[^>]+/>', view, re.S).group()
 resources = client / "Localization/ProtonVPN.Client.Localization/Strings/en-US/Resources.resw"
 strings = {el.get("name"): el.findtext("value") for el in ET.parse(resources).iter("data")}
-keys = set(re.findall(r"Localizer.Get\(['\"]([\w]+)", panel + button +
+# Include conditional keys such as the two branches of the timeout message.
+keys = set(re.findall(r"""['"]((?:SignIn_|Common_Actions_)\w+)['"]""", panel + button +
                       (pages / "SignInPageView.Qr.cs").read_text()))
+for required in ("SignIn_Qr_Expired", "SignIn_Qr_Error"):
+    if required not in keys:
+        raise ValueError(f"Missing conditional QR resource {required}")
 entries = [f"        [{json.dumps(k)}] = {json.dumps(strings[k])}," for k in sorted(keys)]
 (out / "Labels.cs").write_text('''namespace ProtonVPN.Client.UI.Login.Pages;
 public sealed class Labels
