@@ -12,6 +12,8 @@ Use a signed-in phone to start a Proton VPN session on a Linux or Windows PC. Th
 
 The [v0.1.0 prerelease](https://github.com/Epoder/proton-vpn-qr-login/releases/tag/v0.1.0) includes the Linux overlay, the Windows x64 companion, corresponding source and checksums.
 
+**Native WinUI testing is ongoing.** The current integrated Windows build displayed a QR code but reported an error after phone approval during a live test. The [build checks and troubleshooting notes](docs/winui-checks.md) distinguish this build from the separate companion in v0.1.0.
+
 ## Choose a download
 
 Download from [Releases](https://github.com/Epoder/proton-vpn-qr-login/releases). Compare the ZIP's SHA-256 with the published **SHA256SUMS** before extracting it. Build instructions and matching source are available for each release.
