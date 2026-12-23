@@ -18,7 +18,7 @@ public partial class App : Application
             _window = new Window { Content = page };
             _window.Activate();
             await page.CheckAsync().WaitAsync(TimeSpan.FromSeconds(35));
-            File.WriteAllText("smoke-result.txt", "PASS: WinUI render, cancel, expiry, retry and confirmation");
+            File.WriteAllText("smoke-result.txt", "PASS: WinUI render, cancel, expiry, error, retry, decline, confirmation and cleanup");
         }
         catch (Exception ex)
         {

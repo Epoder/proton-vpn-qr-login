@@ -21,6 +21,8 @@ public sealed class VisibilityConverter : IValueConverter
 // No real service, profile or account is touched. Use production XAML and QR event handlers.
 public sealed class Fixture
 {
+    internal enum Scenario { WaitForScan, Expire, Fail, ApproveOnPhone }
+    internal Scenario Next { get; set; }
     public Labels Localizer { get; } = new();
     public bool IsSigningIn => false;
     public bool IsSignInFormEnabled => true;
@@ -31,10 +33,19 @@ public sealed class Fixture
     public async Task SignInWithQrAsync(IQrSignInView view, CancellationToken token)
     {
         Attempts++;
-        if (Attempts == 2) throw new TimeoutException();
+        Scenario scenario = Next;
         byte[] image = PngByteQRCodeHelper.GetQRCode("offline-test-only", QRCodeGenerator.ECCLevel.M, 6);
         await view.ShowCodeAsync(image, DateTimeOffset.UtcNow.AddMinutes(1), token);
-        if (Attempts == 1) await Task.Delay(Timeout.Infinite, token);
+        switch (scenario)
+        {
+            case Scenario.WaitForScan:
+                await Task.Delay(Timeout.Infinite, token);
+                return;
+            case Scenario.Expire:
+                throw new TimeoutException();
+            case Scenario.Fail:
+                throw new InvalidOperationException("Synthetic detail that must stay out of the UI");
+        }
         if (await view.ConfirmAsync("sample@example.invalid", token)) Accepted++;
     }
 }
@@ -61,26 +72,50 @@ public sealed partial class SignInPageView : Page
         throw new TimeoutException(stage);
     }
 
+    private bool Cleared() =>
+        QrImage.Source == null && QrImage.Visibility == Visibility.Collapsed &&
+        QrAccount.Text == "" && QrAccount.Visibility == Visibility.Collapsed &&
+        QrConfirm.Visibility == Visibility.Collapsed;
+
+    private bool ReturnedToForm() =>
+        Cleared() && QrPanel.Visibility == Visibility.Collapsed && CredentialsPanel.Visibility == Visibility.Visible;
+
+    private bool AwaitingConfirmation() =>
+        QrPanel.Visibility == Visibility.Visible && QrConfirm.Visibility == Visibility.Visible &&
+        QrImage.Source == null && QrAccount.Text == "sample@example.invalid" && ViewModel.Accepted == 0;
+
     public async Task CheckAsync()
     {
         await Until(() => IsLoaded, "page load");
         Button start = (Button)CredentialsPanel.Children[0];
+        ViewModel.Next = Fixture.Scenario.WaitForScan;
         Invoke(start);
         await Until(() => QrImage.Source is BitmapImage { PixelWidth: > 0 } &&
             QrPanel.Visibility == Visibility.Visible && CredentialsPanel.Visibility == Visibility.Collapsed,
             "QR presentation");
         Invoke(QrCancel);
-        await Until(() => QrImage.Source == null && QrPanel.Visibility == Visibility.Collapsed &&
-            CredentialsPanel.Visibility == Visibility.Visible, "cancellation cleanup");
+        await Until(ReturnedToForm, "cancellation cleanup");
+
+        ViewModel.Next = Fixture.Scenario.Expire;
         Invoke(start);
-        await Until(() => QrRetry.Visibility == Visibility.Visible &&
+        await Until(() => Cleared() && QrRetry.Visibility == Visibility.Visible &&
             QrInstructions.Text == ViewModel.Localizer.Get("SignIn_Qr_Expired"), "expired code");
+
+        ViewModel.Next = Fixture.Scenario.Fail;
         Invoke(QrRetry);
-        await Until(() => QrConfirm.Visibility == Visibility.Visible && QrImage.Source == null &&
-            QrAccount.Text == "sample@example.invalid", "identity and image clearance");
-        if (ViewModel.Accepted != 0) throw new InvalidOperationException("Premature approval");
+        await Until(() => Cleared() && QrRetry.Visibility == Visibility.Visible &&
+            QrInstructions.Text == ViewModel.Localizer.Get("SignIn_Qr_Error"), "generic error without details");
+
+        ViewModel.Next = Fixture.Scenario.ApproveOnPhone;
+        Invoke(QrRetry);
+        await Until(AwaitingConfirmation, "identity and image clearance");
+        Invoke(QrCancel);
+        await Until(ReturnedToForm, "declined account cleanup");
+        if (ViewModel.Accepted != 0) throw new InvalidOperationException("Decline accepted an account");
+
+        Invoke(start);
+        await Until(AwaitingConfirmation, "fresh approval after decline");
         Invoke(QrConfirm);
-        await Until(() => ViewModel.Accepted == 1 && ViewModel.Attempts == 3 &&
-            QrAccount.Text == "" && CredentialsPanel.Visibility == Visibility.Visible, "confirmation");
+        await Until(() => ViewModel.Accepted == 1 && ViewModel.Attempts == 5 && ReturnedToForm(), "confirmation");
     }
 }
