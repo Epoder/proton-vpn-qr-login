@@ -22,7 +22,7 @@ Download from [Releases](https://github.com/Epoder/proton-vpn-qr-login/releases)
 | [Windows 10 or 11 x64](docs/windows.md) | `qr-login-windows-x64.zip` | The Windows Forms companion targets Proton VPN 5.1.10. Review the [unresolved detection](docs/scan-results.md) first. |
 | [Source and build tools](docs/build.md) | `qr-login-source.zip` | Includes the managed helper source, Linux overlay, tests, integration changes and dependency locks. |
 
-Linux adds a button to the GTK sign-in screen. The Windows ZIP contains a separate helper. An optional [WinUI integration](docs/testing.md#winui) is available in the source tree. No VPN drivers or VPN service are bundled.
+Linux adds a button to the GTK sign-in screen. The Windows ZIP contains a separate helper. The separate [WinUI build](docs/winui.md) adds the QR button directly to the Windows client. It requires the official 5.1.10 installation. See [test coverage](docs/testing.md#winui) before trying it. No VPN drivers or VPN service are bundled.
 
 ## Sign in
 

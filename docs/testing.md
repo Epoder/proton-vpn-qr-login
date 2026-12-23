@@ -43,12 +43,16 @@ The profile test creates a temporary fixture. Windows runs the additional data p
 
 ## WinUI
 
+The [native build instructions](winui.md) describe the integrated client. The [reproducibility workflow](../.github/workflows/winui-release.yml) uses separate Windows runners for the checkout and extracted source. It checks the SHA-256 values of the source ZIP, binary ZIP and bundled application, including the installer’s expected client digest. Run `python tests/winui/test_package.py` for six offline tests of the comparison logic. These include different executables with valid checksum files and a mismatch between the installer and the packaged client.
+
+The [updated Windows tests](https://github.com/Epoder/proton-vpn-qr-login/actions/runs/51382173546) passed after the QR authentication interface moved into the client assembly. The normal service contract stays unchanged.
+
 The [Windows workflow](../.github/workflows/windows.yml) and [test host](../tests/winui) were added after the release tag. The [Windows run](https://github.com/Epoder/proton-vpn-qr-login/actions/runs/51362234740) uses the same client changes as v0.1.0. It runs two independent jobs.
 
 - **client** builds the full patched client on Windows Server 2025 and verifies that the generated XAML includes the QR confirmation control. It then tests the authentication code and Windows data protection with a temporary profile.
 - **qr-panel** opens a native WinUI window. The host uses the patched page's QR button, panel, English strings and event handlers. A simulated service returns an offline image and a fictional account. The test checks rendering, cancellation, timeout, retry and cleanup. It verifies that the page hides service exception details, clears the QR image before showing the account, discards a declined identity and accepts a subsequent identity only after a click on the PC.
 
-This test substitutes the surrounding page and service. It does not exercise a live phone approval inside the complete WinUI client, install a driver or establish a VPN tunnel. The released EXE is the separate Windows Forms companion.
+This test substitutes the surrounding page and service. It does not exercise a live phone approval inside the complete WinUI client, install a driver or establish a VPN tunnel. The EXE in v0.1.0 is the separate Windows Forms companion.
 
 To repeat both jobs, run **Windows client checks** from the Actions tab of a GitHub repository with the workflow enabled. For the panel alone, use the main branch on Windows x64 with the pinned SDK and the Windows build tools required by the upstream client. Prepare a fresh `build/windows` tree as described in [the build guide](build.md), then run these PowerShell commands from the project root in an interactive desktop session.
 
