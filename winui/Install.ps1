@@ -71,8 +71,14 @@ if ($Restore) {
     if (Test-Path -LiteralPath $backup) { throw 'A backup exists. Restore the earlier build first.' }
     if ($PSCmdlet.ShouldProcess($client, 'Install the unofficial unsigned QR client for all users')) {
         $stage = Join-Path $base ([IO.Path]::GetRandomFileName())
-        [IO.File]::Copy($inputFile, $stage, $false)
+        # A copy from read-only media inherits its read-only flag. Create a
+        # new file in the protected destination and stream only its contents.
+        $output = [IO.File]::Open($stage, 'CreateNew', 'Write', 'None')
         try {
+            try {
+                $source = [IO.File]::OpenRead($inputFile)
+                try { $source.CopyTo($output) } finally { $source.Dispose() }
+            } finally { $output.Dispose() }
             Assert-ModifiedClient $stage
             Assert-ProtonFile $client
             [IO.File]::Replace($stage, $client, $backup)
