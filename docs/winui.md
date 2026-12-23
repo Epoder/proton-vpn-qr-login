@@ -14,9 +14,15 @@ Installation requires administrator privileges and changes the desktop client fo
 4. Check the displayed account on the PC. Choose **Sign in** only if it matches. **Back** cancels the attempt. QR instructions are in English. You can also use the existing password form.
 5. Connect, disconnect, exit and restart to check the session. Sign out after testing and revoke unused sessions in Proton Account. Deleting a VM cannot revoke an account session.
 
+If you see **ExistingSession**, the client detected a session on this PC. Exit from the system tray and reopen Proton VPN before trying another sign-in. If the main page still fails to open, restore the original client. Share only the bracketed diagnostic label when reporting a problem. Keep QR codes, account details and logs private.
+
 ## Restore
 
 Exit the client in all sessions. From the same package, run `.\Install.ps1 -Restore` in 64-bit administrator PowerShell. This verifies the active QR executable and original signed backup before restoring. Restore before upgrading. An official update may replace this build. If the installed version or files have changed, use the official installer to repair the installation. Never copy a backup across versions.
+
+## Bundle layout
+
+The standard installer moves the shared map data, icons, flags, illustrations and fonts into `ProtonVPN.Client.Common.UI/Assets`. The single-file build makes the same change before bundling. The application icon stays at `Assets/ProtonVPN.ico`. The build reads the final .NET extraction manifest and checks the paths against the source tree. Incorrect paths can prevent the home page from opening after successful authentication.
 
 ## Reproduce the packages
 

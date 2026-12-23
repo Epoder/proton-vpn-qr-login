@@ -3,13 +3,14 @@
 import hashlib
 from pathlib import Path
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'winui'))
 from compare import compare
-from package import archive, BINARY, EXE, SOURCE, sha
+from package import archive, BINARY, EXE, SOURCE, sha, verify_assets
 
 
 class PackageTests(unittest.TestCase):
@@ -61,6 +62,26 @@ class PackageTests(unittest.TestCase):
     def test_refuse_self_comparison(self):
         with self.assertRaises(ValueError):
             compare(self.one, self.one)
+
+    def test_require_asset_paths_in_extraction_manifest(self):
+        assets = self.one/'src/Client/Common/ProtonVPN.Client.Common.UI/Assets'
+        (assets/'Map/Data').mkdir(parents=True)
+        (assets/'Map/Data/Map.geojson').write_bytes(b'{}')
+        # Version 6 single-file bundle with two entries. A matching string in
+        # the file payload does not make the map available to the loader.
+        marker = bytes.fromhex('8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae')
+        correct = b'ProtonVPN.Client.Common.UI/Assets/Map/Data/Map.geojson'
+        payload = correct + struct.pack('<Q', len(correct) + 40) + marker
+        header = struct.pack('<III', 6, 0, 2) + b'\x02id' + bytes(40)
+        def entry(path):
+            return struct.pack('<QQQBB', 0, 2, 0, 0, len(path)) + path
+        exe = self.one/EXE
+        prefix = payload + header + entry(b'Assets/ProtonVPN.ico')
+        exe.write_bytes(prefix + entry(b'Assets/Map/Data/Map.geojson'))
+        with self.assertRaisesRegex(ValueError, 'Map.geojson'):
+            verify_assets(exe, self.one)
+        exe.write_bytes(prefix + entry(correct))
+        verify_assets(exe, self.one)
 
     def test_refuse_ambiguous_names(self):
         for i, name in enumerate(['../parent', '/root', 'C:/root', 'a\\b', 'FILE']):

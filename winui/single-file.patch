@@ -1,6 +1,6 @@
 --- a/src/Client/ProtonVPN.Client/ProtonVPN.Client.csproj
 +++ b/src/Client/ProtonVPN.Client/ProtonVPN.Client.csproj
-@@ -22,6 +22,11 @@
+@@ -22,6 +22,20 @@
      <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
      <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
      <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
@@ -11,6 +11,15 @@
 +    <WindowsAppSdkUndockedRegFreeWinRTInitialize>true</WindowsAppSdkUndockedRegFreeWinRTInitialize>
      <DefineConstants>DISABLE_XAML_GENERATED_MAIN</DefineConstants>
    </PropertyGroup>
++  <!-- Mirror SetupBase.iss inside the extraction directory used by AssetPathHelper.
++       Keep the application icon in Assets and leave the WinUI runtime files alone. -->
++  <Target Name="LayoutClientAssets" AfterTargets="PrepareForBundle">
++    <ItemGroup>
++      <FilesToBundle Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(FilesToBundle.RelativePath)', '^Assets[\\/](Flags|Fonts|Icons|Illustrations|Map)[\\/]'))">
++        <RelativePath>ProtonVPN.Client.Common.UI\%(FilesToBundle.RelativePath)</RelativePath>
++      </FilesToBundle>
++    </ItemGroup>
++  </Target>
    <ItemGroup>
 --- a/src/Configurations/ProtonVPN.Configurations/Defaults/DefaultConfiguration.cs
 +++ b/src/Configurations/ProtonVPN.Configurations/Defaults/DefaultConfiguration.cs

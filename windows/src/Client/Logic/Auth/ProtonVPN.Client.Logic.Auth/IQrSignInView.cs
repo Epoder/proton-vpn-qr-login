@@ -5,7 +5,7 @@ namespace ProtonVPN.Client.Logic.Auth.Contracts;
 // They carry no response text, request paths, identifiers or account information.
 public enum QrStep
 {
-    Start, Code, Approval, Session, Identity, Account, Confirmation, Save, Finish
+    Start, Code, Approval, Session, Identity, Account, Confirmation, Save, Finish, ExistingSession
 }
 
 public interface IQrSignInView

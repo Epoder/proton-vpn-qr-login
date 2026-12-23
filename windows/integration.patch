@@ -37,7 +37,7 @@ diff --git a/src/Client/Localization/ProtonVPN.Client.Localization/Strings/en-US
 index 37a1136a8fdac0538af4def204474618e37436b9..a94321150a52e1f2e9453b91514c1f405df9e2dc 100644
 --- a/src/Client/Localization/ProtonVPN.Client.Localization/Strings/en-US/Resources.resw
 +++ b/src/Client/Localization/ProtonVPN.Client.Localization/Strings/en-US/Resources.resw
-@@ -3562,6 +3562,27 @@
+@@ -3562,6 +3562,30 @@
    <data name="SignIn_Form_Description" xml:space="preserve">
      <value>Enter your Proton Account details.</value>
    </data>
@@ -61,6 +61,9 @@ index 37a1136a8fdac0538af4def204474618e37436b9..a94321150a52e1f2e9453b91514c1f40
 +  </data>
 +  <data name="SignIn_Qr_Error" xml:space="preserve">
 +    <value>Couldn’t complete phone sign-in. Check your connection or use another sign-in method.</value>
++  </data>
++  <data name="SignIn_Qr_ExistingSession" xml:space="preserve">
++    <value>Proton VPN already has a session on this PC. Exit from the system tray and reopen the app. You don’t need to scan again.</value>
 +  </data>
    <data name="SignIn_Form_Title" xml:space="preserve">
      <value>Sign in</value>
@@ -95,13 +98,18 @@ diff --git a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator
      IEventMessageReceiver<ClientOutdatedMessage>,
      IEventMessageReceiver<NoVpnConnectionsAssignedMessage>
  {
-@@ -119,6 +119,35 @@
+@@ -119,6 +119,42 @@
          _tokenClient.RefreshTokenExpired += OnTokenExpired;
      }
  
 +    public async Task<AuthResult> LoginWithQrAsync(IQrSignInView view, CancellationToken token)
 +    {
-+        if (AuthenticationStatus != AuthenticationStatus.LoggedOut || HasAuthenticatedSessionData())
++        if (AuthenticationStatus == AuthenticationStatus.LoggedIn || HasAuthenticatedSessionData())
++        {
++            view.ReportStep(QrStep.ExistingSession);
++            throw new InvalidOperationException();
++        }
++        if (AuthenticationStatus != AuthenticationStatus.LoggedOut)
 +            throw new InvalidOperationException();
 +
 +        ResetCancellationTokenIfCancelled();
@@ -115,6 +123,7 @@ diff --git a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator
 +
 +        try
 +        {
++            view.ReportStep(QrStep.Finish);
 +            return await CompleteLoginAsync(isAutoLogin: false, isToSendLoggedInEvent: true);
 +        }
 +        catch
@@ -124,6 +133,7 @@ diff --git a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator
 +                ClearAuthSessionDetails();
 +                SetAuthenticationStatus(AuthenticationStatus.LoggedOut);
 +            }
++            else if (AuthenticationStatus == AuthenticationStatus.LoggedIn) view.ReportStep(QrStep.ExistingSession);
 +            throw;
 +        }
 +    }

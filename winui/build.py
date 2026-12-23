@@ -11,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from prepare import prepare
-from package import BINARY, EXE, SOURCE, client_sources, package_binary, package_source, sha
+from package import BINARY, EXE, SOURCE, client_sources, package_binary, package_source, sha, verify_assets
 
 APP = Path('src/Client/ProtonVPN.Client/ProtonVPN.Client.csproj')
 LOCK = ROOT / 'winui/locks.json'
@@ -112,6 +112,7 @@ def main():
         shutil.copyfile(src/'src/bin'/(assembly+'.dll'), report/(assembly+'.dll'))
     if set(files) != {EXE}:
         raise RuntimeError('Expected exactly one self-contained executable')
+    verify_assets(target/EXE, src)
     package_binary(dist/BINARY, target/EXE, cache, packs)
     sums = ''.join(f'{sha(dist/name)}  {name}\n' for name in sorted([BINARY, SOURCE]))
     (dist/'SHA256SUMS').write_bytes(sums.encode())

@@ -33,9 +33,9 @@ public sealed partial class SignInPageView : IQrSignInView
         {
             // No exception details or URLs from the private pairing request in logs or UI.
             showRetry = !attempt.IsCancellationRequested;
-            QrInstructions.Text = ViewModel.Localizer.Get(error is TimeoutException
-                ? "SignIn_Qr_Expired" : "SignIn_Qr_Error");
-            if (_step != QrStep.Start || error is System.Net.Http.HttpRequestException)
+            QrInstructions.Text = ViewModel.Localizer.Get(_step == QrStep.ExistingSession
+                ? "SignIn_Qr_ExistingSession" : error is TimeoutException ? "SignIn_Qr_Expired" : "SignIn_Qr_Error");
+            if (_step != QrStep.Start || error is not TimeoutException)
                 QrInstructions.Text += $" [{_step} / {FailureCategory(error)}]";
         }
         finally
@@ -44,7 +44,7 @@ public sealed partial class SignInPageView : IQrSignInView
             _qrAttempt = null;
             if (showRetry)
             {
-                QrRetry.Visibility = Visibility.Visible;
+                QrRetry.Visibility = _step == QrStep.ExistingSession ? Visibility.Collapsed : Visibility.Visible;
                 QrCancel.IsEnabled = true;
             }
             else RestoreCredentials();

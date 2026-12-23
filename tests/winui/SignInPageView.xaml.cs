@@ -21,7 +21,7 @@ public sealed class VisibilityConverter : IValueConverter
 // No real service, profile or account is touched. Use production XAML and QR event handlers.
 public sealed class Fixture
 {
-    internal enum Scenario { WaitForScan, Expire, Fail, ApproveOnPhone }
+    internal enum Scenario { WaitForScan, Expire, Fail, ApproveOnPhone, ExistingSession }
     internal Scenario Next { get; set; }
     public Labels Localizer { get; } = new();
     public bool IsSigningIn => false;
@@ -34,6 +34,11 @@ public sealed class Fixture
     {
         Attempts++;
         Scenario scenario = Next;
+        if (scenario == Scenario.ExistingSession)
+        {
+            view.ReportStep(QrStep.ExistingSession);
+            throw new InvalidOperationException("Private detail");
+        }
         byte[] image = PngByteQRCodeHelper.GetQRCode("offline-test-only", QRCodeGenerator.ECCLevel.M, 6);
         await view.ShowCodeAsync(image, DateTimeOffset.UtcNow.AddMinutes(1), token);
         switch (scenario)
@@ -118,5 +123,14 @@ public sealed partial class SignInPageView : Page
         await Until(AwaitingConfirmation, "fresh approval after decline");
         Invoke(QrConfirm);
         await Until(() => ViewModel.Accepted == 1 && ViewModel.Attempts == 5 && ReturnedToForm(), "confirmation");
+
+        ViewModel.Next = Fixture.Scenario.ExistingSession;
+        Invoke(start);
+        await Until(() => Cleared() && QrPanel.Visibility == Visibility.Visible &&
+            QrRetry.Visibility == Visibility.Collapsed && QrCancel.IsEnabled &&
+            QrInstructions.Text == ViewModel.Localizer.Get("SignIn_Qr_ExistingSession") + " [ExistingSession / State]",
+            "existing session has a safe explanation and no retry");
+        Invoke(QrCancel);
+        await Until(ReturnedToForm, "return from existing session warning");
     }
 }

@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import stat
+import struct
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -20,6 +21,42 @@ INPUTS = ['global.json', 'tools/prepare.py', 'winui/build.py', 'winui/package.py
 def sha(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_assets(exe, src):
+    """Check the extraction paths in the pinned SDK's v6 single-file manifest."""
+    assets = src/'src/Client/Common/ProtonVPN.Client.Common.UI/Assets'
+    if not (assets/'Map/Data/Map.geojson').is_file():
+        raise ValueError('Missing source map')
+    expected = {'Assets/ProtonVPN.ico'}
+    expected.update(p.relative_to(assets.parent.parent).as_posix() for p in assets.rglob('*')
+                    if p.suffix.lower() in {'.geojson', '.ico', '.png', '.svg', '.ttf'})
+    marker = bytes.fromhex('8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae')
+    with exe.open('rb') as stream:
+        def string():
+            # .NET BinaryWriter prefixes each UTF-8 string with a 7-bit encoded length.
+            size = 0
+            for shift in range(0, 35, 7):
+                byte, = stream.read(1)
+                size |= (byte & 127) << shift
+                if byte < 128 and size <= 65535:
+                    return stream.read(size).decode('utf-8')
+            raise ValueError('Invalid bundle string length')
+
+        data = stream.read(16 * 1024 * 1024)
+        position = data.index(marker)
+        offset, = struct.unpack_from('<Q', data, position - 8)
+        stream.seek(offset)
+        major, minor, count = struct.unpack('<III', stream.read(12))
+        if (major, minor) != (6, 0):
+            raise ValueError('Unexpected .NET bundle format')
+        string()  # bundle ID
+        stream.seek(40, 1)  # deps.json and runtimeconfig.json locations, flags
+        for _ in range(count):
+            stream.seek(25, 1)  # offset, original/compressed sizes, file type
+            expected.discard(string())
+    if expected:
+        raise ValueError(f'Missing {len(expected)} bundled assets including {min(expected)}')
 
 
 def archive(path, files):
