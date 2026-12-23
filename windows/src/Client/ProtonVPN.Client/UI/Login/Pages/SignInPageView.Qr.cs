@@ -7,6 +7,7 @@ namespace ProtonVPN.Client.UI.Login.Pages;
 
 public sealed partial class SignInPageView : IQrSignInView
 {
+    private QrStep _step;
     private CancellationTokenSource? _qrAttempt;
     private TaskCompletionSource<bool>? _qrDecision;
 
@@ -14,6 +15,7 @@ public sealed partial class SignInPageView : IQrSignInView
     {
         if (_qrAttempt != null || ViewModel.IsSigningIn) return;
         using CancellationTokenSource attempt = new();
+        _step = QrStep.Start;
         _qrAttempt = attempt;
         CredentialsPanel.Visibility = Visibility.Collapsed;
         QrPanel.Visibility = Visibility.Visible;
@@ -33,6 +35,8 @@ public sealed partial class SignInPageView : IQrSignInView
             showRetry = !attempt.IsCancellationRequested;
             QrInstructions.Text = ViewModel.Localizer.Get(error is TimeoutException
                 ? "SignIn_Qr_Expired" : "SignIn_Qr_Error");
+            if (_step != QrStep.Start || error is System.Net.Http.HttpRequestException)
+                QrInstructions.Text += $" [{_step} / {FailureCategory(error)}]";
         }
         finally
         {
@@ -46,6 +50,22 @@ public sealed partial class SignInPageView : IQrSignInView
             else RestoreCredentials();
         }
     }
+
+    public void ReportStep(QrStep step) => _step = step;
+
+    // Never use an exception message or a server-provided string as a label.
+    private static string FailureCategory(Exception error) => error switch
+    {
+        System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests } => "Rate limit",
+        System.Net.Http.HttpRequestException { HttpRequestError: System.Net.Http.HttpRequestError.SecureConnectionError } => "TLS",
+        System.Net.Http.HttpRequestException => "Network",
+        System.Text.Json.JsonException => "Format",
+        InvalidDataException => "Unexpected response",
+        IOException => "Storage",
+        InvalidOperationException => "State",
+        TimeoutException => "Timeout",
+        _ => "Client"
+    };
 
     public async Task ShowCodeAsync(byte[] png, DateTimeOffset expiresAt, CancellationToken token)
     {
@@ -75,6 +95,7 @@ public sealed partial class SignInPageView : IQrSignInView
     private void OnQrConfirm(object sender, RoutedEventArgs e)
     {
         if (_qrDecision?.TrySetResult(true) != true) return;
+        _step = QrStep.Finish;
         QrCancel.IsEnabled = false;
         QrInstructions.Text = ViewModel.Localizer.Get("SignIn_Qr_Finishing");
     }

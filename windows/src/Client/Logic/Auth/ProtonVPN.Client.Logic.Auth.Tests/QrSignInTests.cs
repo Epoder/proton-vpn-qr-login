@@ -62,6 +62,8 @@ public sealed class QrSignInTests
     private sealed class Screen(IGlobalSettings settings) : IQrSignInView
     {
         public int Codes, Confirmations;
+        public QrStep Step;
+        public void ReportStep(QrStep step) => Step = step;
         public Func<CancellationToken, Task<bool>> Answer = _ => Task.FromResult(true);
 
         public Task ShowCodeAsync(byte[] png, DateTimeOffset expiresAt, CancellationToken token)
@@ -186,6 +188,7 @@ public sealed class QrSignInTests
         _api.WaitCode = 9001;
         await Assert.ThrowsAsync<InvalidDataException>(() => Run());
         Assert.AreEqual(1, _api.Polls);
+        Assert.AreEqual(QrStep.Approval, _screen.Step);
         Empty();
     }
 
@@ -195,6 +198,7 @@ public sealed class QrSignInTests
         _api.RateLimit = true;
         await Assert.ThrowsAsync<HttpRequestException>(() => Run());
         Assert.AreEqual(1, _api.Polls);
+        Assert.AreEqual(QrStep.Approval, _screen.Step);
         Empty();
     }
 
@@ -228,6 +232,8 @@ public sealed class QrSignInTests
         }
         await Assert.ThrowsAsync<InvalidDataException>(() => Run());
         Empty();
+        bool invalidGrant = reason is "twofactor" or "payload" or "incomplete" or "no-scope" or "mixed-scope";
+        Assert.AreEqual(invalidGrant ? QrStep.Session : QrStep.Account, _screen.Step);
         Assert.AreEqual(0, _screen.Confirmations);
         Assert.AreEqual(1, _api.Revokes);
     }

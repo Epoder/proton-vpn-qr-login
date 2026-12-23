@@ -44,6 +44,7 @@ public sealed class Fixture
             case Scenario.Expire:
                 throw new TimeoutException();
             case Scenario.Fail:
+                view.ReportStep(QrStep.Identity);
                 throw new InvalidOperationException("Synthetic detail that must stay out of the UI");
         }
         if (await view.ConfirmAsync("sample@example.invalid", token)) Accepted++;
@@ -104,7 +105,7 @@ public sealed partial class SignInPageView : Page
         ViewModel.Next = Fixture.Scenario.Fail;
         Invoke(QrRetry);
         await Until(() => Cleared() && QrRetry.Visibility == Visibility.Visible &&
-            QrInstructions.Text == ViewModel.Localizer.Get("SignIn_Qr_Error"), "generic error without details");
+            QrInstructions.Text == ViewModel.Localizer.Get("SignIn_Qr_Error") + " [Identity / State]", "safe stage without exception details");
 
         ViewModel.Next = Fixture.Scenario.ApproveOnPhone;
         Invoke(QrRetry);

@@ -90,19 +90,24 @@ public sealed class QrSignIn : IDisposable
                 throw new InvalidDataException();
 
             // Version zero with an empty payload key. VPN needs no mailbox password.
+            view.ReportStep(QrStep.Code);
             byte[] png = PngByteQRCodeHelper.GetQRCode($"0:{challenge.UserCode}::{DefaultConfiguration.ApiClientId}",
                 QRCodeGenerator.ECCLevel.M, 8);
             try { await view.ShowCodeAsync(png, expires, scan.Token); }
             finally { CryptographicOperations.ZeroMemory(png); }
 
+            view.ReportStep(QrStep.Approval);
             session = await PollAsync($"{Forks}/{challenge.Selector}", scan.Token);
+            view.ReportStep(QrStep.Session);
             if (!HasAuthorization(session) || string.IsNullOrWhiteSpace(session.RefreshToken) ||
                 string.IsNullOrWhiteSpace(session.UserID) || !string.IsNullOrEmpty(session.Payload) ||
                 session.Scopes is not { Length: > 0 } ||
                 session.Scopes.Any(x => string.IsNullOrWhiteSpace(x) || x.Trim().Equals("twofactor", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException();
 
+            view.ReportStep(QrStep.Identity);
             Account? user = (await GetAsync("/core/v4/users", scan.Token, session)).User;
+            view.ReportStep(QrStep.Account);
             if (user == null || user.ID != session.UserID) throw new InvalidDataException();
             string? name = string.IsNullOrWhiteSpace(user.Name) ? user.Email : user.Name;
             if (string.IsNullOrWhiteSpace(name) || name.Length > 254 || name.Trim() != name ||
@@ -115,10 +120,12 @@ public sealed class QrSignIn : IDisposable
             DateTimeOffset confirmBy = DateTimeOffset.UtcNow + _confirmationTime;
             using CancellationTokenSource confirmation = CancellationTokenSource.CreateLinkedTokenSource(token);
             confirmation.CancelAfter(_confirmationTime);
+            view.ReportStep(QrStep.Confirmation);
             if (!await view.ConfirmAsync(name, confirmation.Token).WaitAsync(confirmation.Token))
                 throw new OperationCanceledException(token);
             confirmation.Token.ThrowIfCancellationRequested();
             if (DateTimeOffset.UtcNow >= confirmBy) throw new TimeoutException();
+            view.ReportStep(QrStep.Save);
             CheckSignedOut(settings);
             try
             {
