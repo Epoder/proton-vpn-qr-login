@@ -59,4 +59,4 @@ python3 tools/prepare.py linux build/linux
 python3 tools/prepare.py windows build/windows
 ```
 
-The Windows tree includes the WinUI changes. Follow the upstream `BUILD.md` on Windows for that optional target. A full WinUI build has separate toolchain requirements. The release helper and its source bundle exclude upstream installers and drivers. See [testing](testing.md) for executable checks.
+The Windows tree includes the WinUI sign-in changes. To reproduce the integrated Windows download, follow the [native WinUI build instructions](winui.md#reproduce-the-packages). That build also applies the dependency and single-file layout patches, then checks the bundled UI assets. The Windows Forms companion and the integrated client both require the official installation for the service and drivers. See [testing](testing.md) for executable checks.

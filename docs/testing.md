@@ -43,14 +43,14 @@ The profile test creates a temporary fixture. Windows runs the additional data p
 
 ## WinUI
 
-The [native build instructions](winui.md) describe the integrated client. The [reproducibility workflow](../.github/workflows/winui-release.yml) uses separate Windows runners for the checkout and extracted source. It checks the SHA-256 values of the source ZIP, binary ZIP and bundled application, including the installer’s expected client digest. Run `python tests/winui/test_package.py` for six offline tests of the comparison logic. These include different executables with valid checksum files and a mismatch between the installer and the packaged client.
+The [native build instructions](winui.md) describe the integrated client. The [reproducibility workflow](../.github/workflows/winui-release.yml) uses separate Windows runners for the checkout and extracted source. It checks the SHA-256 values of the source ZIP, binary ZIP and bundled application, including the installer’s expected client digest. Run `python tests/winui/test_package.py` for seven offline tests. They cover different executables with valid checksum files, an incorrect installer digest and a misplaced map in the .NET extraction manifest. During a real build, the same check compares the manifest against every shared asset in the source tree.
 
 The [updated Windows tests](https://github.com/Epoder/proton-vpn-qr-login/actions/runs/51382173546) passed after the QR authentication interface moved into the client assembly. The normal service contract stays unchanged.
 
 The [Windows workflow](../.github/workflows/windows.yml) and [test host](../tests/winui) were added after the release tag. The [Windows run](https://github.com/Epoder/proton-vpn-qr-login/actions/runs/51362234740) uses the same client changes as v0.1.0. It runs two independent jobs.
 
 - **client** builds the full patched client on Windows Server 2025 and verifies that the generated XAML includes the QR confirmation control. It then tests the authentication code and Windows data protection with a temporary profile.
-- **qr-panel** opens a native WinUI window. The host uses the patched page's QR button, panel, English strings and event handlers. A simulated service returns an offline image and a fictional account. The test checks rendering, cancellation, timeout, retry and cleanup. It verifies that the page hides service exception details, clears the QR image before showing the account, discards a declined identity and accepts a subsequent identity only after a click on the PC.
+- **qr-panel** opens a native WinUI window. The host uses the patched page's QR button, panel, English strings and event handlers. A simulated service returns an offline image and a fictional account. The test checks rendering, cancellation, timeout, retry and cleanup. It verifies that the page hides service exception details, clears the QR image before showing the account, discards a declined identity and accepts a subsequent identity only after a click on the PC. An existing session must show a fixed explanation and hide the retry button.
 
 This test substitutes the surrounding page and service. It does not exercise a live phone approval inside the complete WinUI client, install a driver or establish a VPN tunnel. The EXE in v0.1.0 is the separate Windows Forms companion.
 
