@@ -1,0 +1,49 @@
+# Reproduce the release
+
+The reference build runs on Linux x86-64. It produces the Linux overlay, the self-contained Windows x64 companion, their corresponding source and a checksum manifest. It does not rebuild the complete Proton VPN clients or their drivers.
+
+## Requirements
+
+- Git, Python 3.12 or later and the official **.NET SDK 10.0.405** for Linux x64. The SDK version is pinned in [global.json](../global.json) with roll-forward disabled. The release was built with Python 3.14.
+- Internet access for the first restore. No GitHub token, VirusTotal key, Proton credentials or elevated privileges are needed.
+- Start from a clean Git checkout at the release tag or extract the release's **qr-login-source.zip**. Use an empty output directory for each build.
+
+## Build and compare
+
+From the repository root or the extracted `qr-login` directory, run the following in a shell.
+
+```sh
+dotnet --version
+python3 tools/build.py --out dist
+python3 tools/verify.py dist
+python3 tools/build.py --out build/repeat
+diff -u dist/SHA256SUMS build/repeat/SHA256SUMS
+```
+
+An empty diff means the three ZIP digests match. The verifier also checks the Windows executable inside its archive, filenames, timestamps, file modes and source contents. It does not execute the downloaded helper. Compare with the **SHA256SUMS** file published alongside the release as a separate step. A digest proves byte equality with a reference, so obtain that reference from a trusted source.
+
+To build from the corresponding source without contacting GitHub, extract **qr-login-source.zip** into a new directory and run the same commands inside `qr-login`. After the NuGet cache has been populated, use `python3 tools/build.py --offline --out build/local`. Offline mode uses an empty package source with the local cache and omits the online NuGet advisory check. A missing package causes a build failure.
+
+## Pinned inputs
+
+| Component | Revision |
+| --- | --- |
+| [GTK client 4.22.0](https://github.com/ProtonVPN/proton-vpn-gtk-app/tree/cddc5d9af3a1a87d339175ca08bd1f9c2ea751f1) | `cddc5d9af3a1a87d339175ca08bd1f9c2ea751f1` |
+| [Windows client 5.1.10](https://github.com/ProtonVPN/win-app/tree/52b9967ae9b196117adce7a52774dc148672b72c) | `52b9967ae9b196117adce7a52774dc148672b72c` |
+| Windows targeting, host and runtime packs | 10.0.16, archive digests in [runtime-packs.json](../windows/runtime-packs.json) |
+| Project references and NuGet dependencies | [37 project lock files](../windows/nuget-locks.json), restored in locked mode |
+
+The build exports pinned Git objects to a fresh directory, applies each integration patch and adds new source files. To use local upstream Git repositories, supply `--linux-repo PATH` and `--windows-repo PATH`. Uncommitted upstream edits are ignored. The source ZIP has the prepared build inputs under `source/`. Its build uses those files directly. Edit those inputs to change a bundled build, or work from Git to change the layers and regenerate the source archive.
+
+The Windows build maps compiler paths, disables debug files and repository metadata, and uses the SDK's deterministic compilation mode. The ZIP writer sorts members and fixes permissions and timestamps. It stores entries uncompressed to avoid compressor-version differences. The Windows single-file bundle uses the .NET SDK's compression. Different SDKs, architectures or host systems may produce different results.
+
+## Full upstream trees
+
+To inspect or test the integration against the full source, run these from the project root.
+
+```sh
+python3 tools/prepare.py linux build/linux
+python3 tools/prepare.py windows build/windows
+```
+
+The Windows tree includes the WinUI changes. Follow the upstream `BUILD.md` on Windows for that optional target. A full WinUI build has separate toolchain requirements. The release helper and its source bundle exclude upstream installers and drivers. See [testing](testing.md) for executable checks.

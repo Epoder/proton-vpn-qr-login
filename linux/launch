@@ -1,0 +1,93 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Launch a local build with only the sign-in form and two QR modules overlaid."""
+import hashlib
+import importlib.metadata as packages
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+ORIGINAL_FORM = "7d47e8f33e88af4037d150451250a1ac7edda19842776fd7760a7ef15ac2825e"
+SUPPORTED = {
+    "proton-vpn-gtk-app": ("4.22.0", "4.23.0"),
+    "proton-vpn-api-core": ("7.0.0", "7.1.0"),
+    "proton-core": ("0.7.4",),
+}
+sys.dont_write_bytecode = True
+
+
+def stop(message):
+    print(message, file=sys.stderr)
+    if "--check" not in sys.argv and Path("/usr/bin/zenity").exists():
+        subprocess.run(["/usr/bin/zenity", "--info", "--no-markup",
+                        "--title=Proton VPN — QR sign-in", "--text", message], check=False)
+    raise SystemExit(1)
+
+
+def prepare():
+    for package, versions in SUPPORTED.items():
+        try:
+            actual = packages.version(package)
+        except packages.PackageNotFoundError:
+            stop(f"The system package {package} is missing. Install the Proton VPN Linux app.")
+        if actual not in versions:
+            stop(f"This QR build has not been checked with {package} {actual}. "
+                 "Use your regular Proton VPN launcher until the port is updated.")
+    try:
+        import qrcode  # noqa: F401
+    except ImportError:
+        stop("The QR renderer is missing. Install the python3-qrcode package.")
+
+    from proton.vpn.app.gtk import services
+    from proton.vpn.app.gtk.widgets import login
+    original = Path(login.__file__).with_name("login_form.py")
+    if hashlib.sha256(original.read_bytes()).hexdigest() != ORIGINAL_FORM:
+        stop("The installed sign-in form has changed. Use the regular Proton VPN launcher.")
+    # Keep upstream GTK, localization, VPN engine and credentials handling in place.
+    # Limit imports to these two subpackages and this Python process.
+    services.__path__.insert(0, str(ROOT / "services"))
+    login.__path__.insert(0, str(ROOT / "login"))
+
+    from proton.vpn.app.gtk.__main__ import main
+    from proton.vpn.app.gtk.services import qr_login
+    from proton.vpn.app.gtk.widgets.login import login_form, qr_dialog, login_stack
+    if (login_stack.LoginForm is not login_form.LoginForm
+            or any(not Path(mod.__file__).resolve().is_relative_to(ROOT)
+                   for mod in (login_form, qr_dialog, qr_login))):
+        stop("Could not load the local sign-in form. Use the regular Proton VPN launcher.")
+    return main
+
+
+def running():
+    from gi.repository import Gio, GLib
+    from proton.vpn.app.gtk.util import APPLICATION_ID
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        reply = bus.call_sync(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+            "NameHasOwner", GLib.Variant("(s)", (APPLICATION_ID,)), GLib.VariantType.new("(b)"),
+            Gio.DBusCallFlags.NONE, 1500, None
+        )
+        return reply.unpack()[0]
+    except GLib.Error:
+        return False  # GTK itself enforces single-instance behavior.
+
+
+def launch():
+    if os.geteuid() == 0:
+        stop("Open this launcher as your desktop user. It does not need sudo.")
+    main = prepare()
+    if sys.argv[1:] == ["--check"]:
+        print("OK — local QR sign-in modules loaded by the installed Proton VPN login stack.")
+        return
+    if running():
+        stop("Proton VPN is already running. When you need to sign in, quit it from the "
+             "tray menu and reopen this QR launcher. Quitting may disconnect your VPN.")
+    sys.argv[0] = "/usr/bin/protonvpn-app"
+    main()
+
+
+if __name__ == "__main__":
+    launch()

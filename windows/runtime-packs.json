@@ -1,0 +1,7 @@
+{
+  "microsoft.aspnetcore.app.runtime.win-x64/10.0.16/microsoft.aspnetcore.app.runtime.win-x64.10.0.16.nupkg": "063a62b6b69c8c7bcbaf06cb3fdd3679a804724d00745c57dc624637ee88d97c",
+  "microsoft.netcore.app.host.win-x64/10.0.16/microsoft.netcore.app.host.win-x64.10.0.16.nupkg": "d62e00bbc67dcf36519f938fc36cda246da8db8c06ac9df98f31bac9b3206555",
+  "microsoft.netcore.app.runtime.win-x64/10.0.16/microsoft.netcore.app.runtime.win-x64.10.0.16.nupkg": "e5ecd16b22cc7e7268a7974845e343f893749e17d60a0c5af3913401c534bcfc",
+  "microsoft.windowsdesktop.app.ref/10.0.16/microsoft.windowsdesktop.app.ref.10.0.16.nupkg": "7601700b5f0201328a4f33d572607ae70c1a041a75d618cbd7344031780175ec",
+  "microsoft.windowsdesktop.app.runtime.win-x64/10.0.16/microsoft.windowsdesktop.app.runtime.win-x64.10.0.16.nupkg": "78f2004aa778cd044cdcb0250b4d389ff12c5263eb3be856dd2db9991bd4ecb2"
+}

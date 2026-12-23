@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(NetVersion)-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>VpnPhoneSignIn</AssemblyName>
+    <Description>Unofficial phone sign-in for Proton VPN</Description>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\AppInstanceConstants.cs" Link="AppInstanceConstants.cs" />
+    <ProjectReference Include="..\Logic\Auth\ProtonVPN.Client.Logic.Auth\ProtonVPN.Client.Logic.Auth.csproj" />
+    <ProjectReference Include="..\Settings\ProtonVPN.Client.Settings\ProtonVPN.Client.Settings.csproj" />
+  </ItemGroup>
+</Project>

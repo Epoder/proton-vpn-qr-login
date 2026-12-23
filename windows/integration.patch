@@ -1,0 +1,237 @@
+diff --git a/Directory.Packages.props b/Directory.Packages.props
+--- a/Directory.Packages.props
++++ b/Directory.Packages.props
+@@ -64,6 +64,7 @@
+     <PackageVersion Include="protobuf-net.Grpc" Version="1.2.2" />
+     <PackageVersion Include="protobuf-net.Grpc.AspNetCore" Version="1.2.2" />
+     <PackageVersion Include="protobuf-net.Grpc.Native" Version="1.2.2" />
++    <PackageVersion Include="QRCoder" Version="1.10.0" />
+     <PackageVersion Include="ReswPlusLib" Version="2.0.0" />
+     <PackageVersion Include="RichardSzalay.MockHttp" Version="7.0.0" />
+     <PackageVersion Include="Sentry" Version="5.16.2" />
+@@ -72,20 +73,20 @@
+     <PackageVersion Include="System.ComponentModel.Composition" Version="10.0.3" />
+     <PackageVersion Include="System.Diagnostics.DiagnosticSource" Version="10.0.3" />
+     <PackageVersion Include="System.Diagnostics.EventLog" Version="10.0.3" />
+-    <PackageVersion Include="System.Formats.Asn1" Version="10.0.3" />
++    <PackageVersion Include="System.Formats.Asn1" Version="10.0.16" />
+     <PackageVersion Include="System.Management" Version="10.0.3" />
+     <PackageVersion Include="System.Net.Http" Version="4.3.4" />
+     <PackageVersion Include="System.Private.ServiceModel" Version="4.10.3" />
+     <PackageVersion Include="System.Runtime" Version="4.3.1" />
+     <PackageVersion Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" />
+     <PackageVersion Include="System.Runtime.InteropServices.RuntimeInformation" Version="4.3.0" />
+-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.3" />
++    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.3" />
+     <PackageVersion Include="System.Security.Cryptography.X509Certificates" Version="4.3.2" />
+     <PackageVersion Include="System.ServiceModel.Primitives" Version="10.0.652802" />
+     <PackageVersion Include="System.ServiceProcess.ServiceController" Version="10.0.3" />
+     <PackageVersion Include="System.Text.Encoding.CodePages" Version="10.0.3" />
+-    <PackageVersion Include="System.Text.Json" Version="10.0.3" />
++    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
+     <PackageVersion Include="System.Threading.AccessControl" Version="10.0.3" />
+     <PackageVersion Include="System.Threading.Tasks.Extensions" Version="4.6.3" />
+     <PackageVersion Include="System.ValueTuple" Version="4.6.2" />
+diff --git a/src/Client/Localization/ProtonVPN.Client.Localization/Strings/en-US/Resources.resw b/src/Client/Localization/ProtonVPN.Client.Localization/Strings/en-US/Resources.resw
+index 37a1136a8fdac0538af4def204474618e37436b9..a94321150a52e1f2e9453b91514c1f405df9e2dc 100644
+--- a/src/Client/Localization/ProtonVPN.Client.Localization/Strings/en-US/Resources.resw
++++ b/src/Client/Localization/ProtonVPN.Client.Localization/Strings/en-US/Resources.resw
+@@ -3562,6 +3562,27 @@
+   <data name="SignIn_Form_Description" xml:space="preserve">
+     <value>Enter your Proton Account details.</value>
+   </data>
++  <data name="SignIn_Qr_Start" xml:space="preserve">
++    <value>Sign in with a QR code</value>
++  </data>
++  <data name="SignIn_Qr_Loading" xml:space="preserve">
++    <value>Getting a private code from Proton…</value>
++  </data>
++  <data name="SignIn_Qr_Scan" xml:space="preserve">
++    <value>On your phone, open your signed-in Proton app. Go to Settings → Sign in on another device → Scan QR code. Approve only this PC. The code expires in 9 minutes.</value>
++  </data>
++  <data name="SignIn_Qr_Confirm" xml:space="preserve">
++    <value>Is this your account? Confirm on this PC within 90 seconds.</value>
++  </data>
++  <data name="SignIn_Qr_Finishing" xml:space="preserve">
++    <value>Signing in…</value>
++  </data>
++  <data name="SignIn_Qr_Expired" xml:space="preserve">
++    <value>This sign-in request expired. Try again for a new code.</value>
++  </data>
++  <data name="SignIn_Qr_Error" xml:space="preserve">
++    <value>Couldn’t complete phone sign-in. Check your connection or use another sign-in method.</value>
++  </data>
+   <data name="SignIn_Form_Title" xml:space="preserve">
+     <value>Sign in</value>
+   </data>
+diff --git a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth.Contracts/IUserAuthenticator.cs b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth.Contracts/IUserAuthenticator.cs
+index 170b9e4c0d79e0b1b0d4c3d5219b9c6edb850314..0a4763ef6316263f73efd06651199a978fd4739d 100644
+--- a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth.Contracts/IUserAuthenticator.cs
++++ b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth.Contracts/IUserAuthenticator.cs
+@@ -37,6 +37,7 @@ public interface IUserAuthenticator
+ 
+     Task<SsoAuthResult> StartSsoAuthAsync(string username);
+     Task<AuthResult> CompleteSsoAuthAsync(string ssoResponseToken);
++    Task<AuthResult> LoginWithQrAsync(IQrSignInView view, CancellationToken token);
+     Task<AuthResult> LoginUserAsync(string username, SecureString password);
+     Task<AuthResult> SendTwoFactorCodeAsync(string code);
+     Task<AuthResult> AuthenticateWithSecurityKeyAsync();
+diff --git a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/ProtonVPN.Client.Logic.Auth.csproj b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/ProtonVPN.Client.Logic.Auth.csproj
+index 1362640a6f89a4a13c6766df20623611cd0b5a51..8521a9f22ca02604e064e3b0738ecbfca8031d2b 100644
+--- a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/ProtonVPN.Client.Logic.Auth.csproj
++++ b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/ProtonVPN.Client.Logic.Auth.csproj
+@@ -9,11 +9,13 @@
+         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+     </PropertyGroup>
+     <ItemGroup>
++      <PackageReference Include="QRCoder" />
+       <PackageReference Include="System.Formats.Asn1" />
+       <PackageReference Include="System.Text.Json" />
+     </ItemGroup>
+     <ItemGroup>
+         <ProjectReference Include="..\..\..\..\Api\ProtonVPN.Api.Contracts\ProtonVPN.Api.Contracts.csproj" />
++        <ProjectReference Include="..\..\..\..\Configurations\ProtonVPN.Configurations\ProtonVPN.Configurations.csproj" />
+         <ProjectReference Include="..\..\..\..\OperatingSystems\WebAuthn\ProtonVPN.OperatingSystems.WebAuthn.Contracts\ProtonVPN.OperatingSystems.WebAuthn.Contracts.csproj" />
+         <ProjectReference Include="..\..\..\Common\ProtonVPN.Client.Common\ProtonVPN.Client.Common.csproj" />
+         <ProjectReference Include="..\..\..\EventMessaging\ProtonVPN.Client.EventMessaging.Contracts\ProtonVPN.Client.EventMessaging.Contracts.csproj" />
+diff --git a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator.cs b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator.cs
+index 0983a03c6b07496eef6494a8c59c3f36731d8553..81bbb5c50d2ebf1391a4f7d59bf4da1688ad92f0 100644
+--- a/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator.cs
++++ b/src/Client/Logic/Auth/ProtonVPN.Client.Logic.Auth/UserAuthenticator.cs
+@@ -119,6 +119,35 @@ public class UserAuthenticator : IUserAuthenticator,
+         _tokenClient.RefreshTokenExpired += OnTokenExpired;
+     }
+ 
++    public async Task<AuthResult> LoginWithQrAsync(IQrSignInView view, CancellationToken token)
++    {
++        if (AuthenticationStatus != AuthenticationStatus.LoggedOut || HasAuthenticatedSessionData())
++            throw new InvalidOperationException();
++
++        ResetCancellationTokenIfCancelled();
++        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, token);
++        using QrSignIn qr = new();
++        await qr.RunAsync(_settings, view, () =>
++        {
++            if (AuthenticationStatus != AuthenticationStatus.LoggedOut) throw new InvalidOperationException();
++            SetAuthenticationStatus(AuthenticationStatus.LoggingIn);
++        }, linked.Token);
++
++        try
++        {
++            return await CompleteLoginAsync(isAutoLogin: false, isToSendLoggedInEvent: true);
++        }
++        catch
++        {
++            if (AuthenticationStatus == AuthenticationStatus.LoggingIn)
++            {
++                ClearAuthSessionDetails();
++                SetAuthenticationStatus(AuthenticationStatus.LoggedOut);
++            }
++            throw;
++        }
++    }
++
+     public async Task<AuthResult> LoginUserAsync(string username, SecureString password)
+     {
+         SetAuthenticationStatus(AuthenticationStatus.LoggingIn);
+diff --git a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml
+index efbde201c216641bd9ba28a92ff78db7fa86e68f..7f74939e0d4482324be4fd461bfddb3d03e4376f 100644
+--- a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml
++++ b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml
+@@ -62,7 +62,7 @@ along with ProtonVPN.  If not, see <https://www.gnu.org/licenses/>.
+                        Text="{x:Bind ViewModel.Localizer.Get('SignIn_Form_Description')}" />
+         </StackPanel>
+ 
+-        <ScrollViewer Grid.Row="2"
++        <ScrollViewer x:Name="CredentialsPanel" Grid.Row="2"
+                       Style="{StaticResource LargeOffsetScrollViewer}">
+             <StackPanel Spacing="16">
+ 
+@@ -101,6 +101,14 @@ along with ProtonVPN.  If not, see <https://www.gnu.org/licenses/>.
+                             Style="{StaticResource PrimaryButtonStyle}"
+                             Content="{x:Bind ViewModel.Localizer.Get('SignIn_Form_SignIn')}" />
+ 
++                    <Button HorizontalAlignment="Stretch"
++                            AutomationProperties.AutomationId="QrSignInButton"
++                            Click="OnQrClick"
++                            Content="{x:Bind ViewModel.Localizer.Get('SignIn_Qr_Start')}"
++                            IsEnabled="{x:Bind ViewModel.IsSignInFormEnabled}"
++                            Style="{StaticResource SecondaryButtonStyle}"
++                            Visibility="{x:Bind ViewModel.IsSrpFormType, Converter={StaticResource BooleanToVisibilityConverter}}" />
++
+                     <Button HorizontalAlignment="Stretch"
+                             HorizontalContentAlignment="Center"
+                             AutomationProperties.AutomationId="CreateAccountButton"
+@@ -139,6 +147,27 @@ along with ProtonVPN.  If not, see <https://www.gnu.org/licenses/>.
+             </StackPanel>
+         </ScrollViewer>
+ 
++        <ScrollViewer x:Name="QrPanel" Grid.Row="2" Visibility="Collapsed"
++                      Style="{StaticResource LargeOffsetScrollViewer}">
++            <StackPanel Spacing="12">
++                <TextBlock x:Name="QrInstructions" TextWrapping="Wrap" TextAlignment="Center"
++                           AutomationProperties.LiveSetting="Polite" />
++                <Image x:Name="QrImage" Width="220" Height="220" Visibility="Collapsed"
++                       AutomationProperties.Name="{x:Bind ViewModel.Localizer.Get('SignIn_Qr_Start')}" />
++                <TextBlock x:Name="QrAccount" TextWrapping="Wrap" TextAlignment="Center"
++                           FontWeight="SemiBold" Visibility="Collapsed" />
++                <Button x:Name="QrConfirm" HorizontalAlignment="Stretch" Visibility="Collapsed"
++                        Style="{StaticResource PrimaryButtonStyle}" Click="OnQrConfirm"
++                        Content="{x:Bind ViewModel.Localizer.Get('SignIn_Form_SignIn')}" />
++                <Button x:Name="QrRetry" HorizontalAlignment="Stretch" Visibility="Collapsed"
++                        Style="{StaticResource PrimaryButtonStyle}" Click="OnQrClick"
++                        Content="{x:Bind ViewModel.Localizer.Get('Common_Actions_TryAgain')}" />
++                <Button x:Name="QrCancel" HorizontalAlignment="Stretch"
++                        Style="{StaticResource SecondaryButtonStyle}" Click="OnQrCancel"
++                        Content="{x:Bind ViewModel.Localizer.Get('Common_Actions_Back')}" />
++            </StackPanel>
++        </ScrollViewer>
++
+     </Grid>
+ 
+ </Page>
+\ No newline at end of file
+diff --git a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml.cs b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml.cs
+index 5d8802c2c32634d33853d449a880f2d134e0e873..53995ea1b563654ea85e7b74d3ae29912d647f78 100644
+--- a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml.cs
++++ b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageView.xaml.cs
+@@ -55,6 +55,7 @@ public sealed partial class SignInPageView : IContextAware
+ 
+     private void OnUnloaded(object sender, RoutedEventArgs e)
+     {
++        CancelQr();
+         ViewModel.Deactivate();
+     }
+ 
+diff --git a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageViewModel.cs b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageViewModel.cs
+index 258738b36d13be8b73ccb71e8bf67d258d101137..2a736894ec63427cfb5230114d9db159f7c5abe9 100644
+--- a/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageViewModel.cs
++++ b/src/Client/ProtonVPN.Client/UI/Login/Pages/SignInPageViewModel.cs
+@@ -188,6 +188,26 @@ public partial class SignInPageViewModel : LoginPageViewModelBase
+         }
+     }
+ 
++    public async Task SignInWithQrAsync(IQrSignInView view, CancellationToken token)
++    {
++        if (IsSigningIn) return;
++
++        try
++        {
++            IsSigningIn = true;
++            Password = new();
++            OnPasswordClearRequested?.Invoke(this, EventArgs.Empty);
++            _eventMessageSender.Send(new LoginStateChangedMessage(LoginState.Authenticating));
++            AuthResult result = await _userAuthenticator.LoginWithQrAsync(view, token);
++            if (result.Success) HandleSuccess();
++            else HandleError(result);
++        }
++        finally
++        {
++            IsSigningIn = false;
++        }
++    }
++
+     private bool ValidateForm()
+     {
+         switch (SignInFormType)
